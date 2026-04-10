@@ -71,10 +71,24 @@
 
 ---
 
+## 06. Playwright — UI-автоматизация
+
+| Статья | Темы |
+|--------|------|
+| [Основы Playwright](06_playwright/basics.md) | установка, первый тест, запуск, headless/headed, codegen |
+| [Локаторы](06_playwright/locators.md) | `get_by_role`, `get_by_label`, CSS, XPath, фильтрация |
+| [Действия](06_playwright/actions.md) | клики, ввод, формы, загрузка файлов, скриншоты, перехват сети |
+| [Page Object и фикстуры](06_playwright/fixtures_and_pages.md) | POM, `storage_state`, авторизация, `conftest.py` |
+| [Проверки (Assertions)](06_playwright/assertions.md) | `expect()`, soft assertions, визуальные тесты |
+
+---
+
 ## Необходимые библиотеки
 
 ```bash
 pip install pytest pytest-mock requests responses jsonschema pydantic httpx respx
+pip install pytest-playwright
+playwright install chromium
 ```
 
 | Библиотека | Зачем |
@@ -87,3 +101,4 @@ pip install pytest pytest-mock requests responses jsonschema pydantic httpx resp
 | `pydantic` | валидация данных через модели |
 | `httpx` | async HTTP-клиент |
 | `respx` | мокирование httpx |
+| `pytest-playwright` | Playwright — UI-автоматизация браузера |

@@ -4,38 +4,7 @@ from textual.app import ComposeResult
 from textual.screen import Screen
 from textual.widgets import Button, Checkbox, Footer, Header, Label, Static
 
-
-TOPIC_LABELS: dict[str, str] = {
-    # === PRIORITY 1: MUST KNOW ===
-    "list":             "🔥 [P1] List — срезы, sort, методы",
-    "dict":             "🔥 [P1] Dict — get, setdefault, comprehension",
-    "set":              "🔥 [P1] Set — операции, frozenset",
-    "comprehensions":   "🔥 [P1] Comprehensions — list/dict/set",
-    "strings":          "🔥 [P1] Strings — split, strip, парсинг",
-    "errors":           "🔥 [P1] Errors — try/except, raise",
-    "functions":        "🔥 [P1] Functions — *args, **kwargs, замыкания",
-    "modules":          "🔥 [P1] Modules — import, __name__, пакеты",
-    "files":            "🔥 [P1] Files — with open, pathlib, csv",
-    # === PRIORITY 2: IMPORTANT ===
-    "oop":              "⭐ [P2] ООП — классы, наследование, dunder",
-    "pytest":           "⭐ [P2] Pytest — fixtures, conftest, parametrize",
-    "api_testing":      "⭐ [P2] API Testing — requests, mock",
-    "algorithms":       "⭐ [P2] Algorithms — LeetCode, Two Sum, Sliding Window",
-    "generators":       "⭐ [P2] Generators — yield, lazy eval",
-    "python_internals": "⭐ [P2] Python Internals — GIL, mutable, iterators",
-    "datetime":         "⭐ [P2] Datetime — strftime, timedelta",
-    "scope":            "⭐ [P2] Scope — LEGB, global, nonlocal",
-    # === PRIORITY 3: ADVANCED ===
-    "decorators":       "💡 [P3] Decorators — @wraps, retry, параметры",
-    "async":            "💡 [P3] Async/Await — asyncio, gather, tasks",
-    "collections":      "💡 [P3] Collections — Counter, deque, namedtuple",
-    "functools":        "💡 [P3] Functools — lru_cache, partial, reduce",
-    "itertools":        "💡 [P3] Itertools — chain, groupby, combinations",
-    "typing":           "💡 [P3] Typing — Optional, Union, TypeVar",
-    "pattern_matching": "💡 [P3] Pattern Matching — match/case, guards",
-    "patterns":         "💡 [P3] Design Patterns — Singleton, Strategy",
-    "tuple":            "💡 [P3] Tuple — namedtuple, распаковка",
-}
+from trainer.topics import TOPIC_LABELS
 
 
 class TopicFilterScreen(Screen):

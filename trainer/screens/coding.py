@@ -4,6 +4,8 @@ from textual.app import ComposeResult
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label, Markdown, Static, TextArea
 
+from trainer.coding_tests import run_coding_tests
+from trainer.domain import filtered_or_all
 from trainer.models import CodingTask
 from trainer.storage import get_or_create_progress, save_progress
 
@@ -14,20 +16,22 @@ class CodingScreen(Screen):
     BINDINGS = [
         ("ctrl+h", "show_hint", "Подсказка"),
         ("ctrl+s", "show_solution", "Решение"),
+        ("ctrl+t", "run_tests", "Тесты"),
         ("ctrl+r", "reset_code", "Сбросить"),
         ("ctrl+n", "next_task", "Следующая"),
         ("escape", "back", "Назад"),
     ]
 
-    def __init__(self) -> None:
+    def __init__(self, topic_filter: list[str] | None = None) -> None:
         super().__init__()
+        self._topic_filter = topic_filter
         self._tasks: list[CodingTask] = []
         self._index: int = 0
         self._hint_index: int = 0
         self._solution_visible: bool = False
 
     def on_mount(self) -> None:
-        self._tasks = list(self.app.questions["coding"])
+        self._tasks = filtered_or_all(self.app.questions["coding"], self._topic_filter)
         self._load_task()
 
     def compose(self) -> ComposeResult:
@@ -48,9 +52,11 @@ class CodingScreen(Screen):
             with Static(id="editor-panel"):
                 yield Label("Твоё решение (редактируй тут):", classes="card-title")
                 yield TextArea("", id="code-editor", language="python")
+                yield Label("", id="test-result")
                 with Static(id="coding-controls"):
                     yield Button("Подсказка [^H]", id="btn-hint", variant="warning")
                     yield Button("Решение [^S]", id="btn-solution", variant="success")
+                    yield Button("Тесты [^T]", id="btn-tests", variant="primary")
                     yield Button("Сбросить [^R]", id="btn-reset", variant="error")
                     yield Button("Далее [^N]", id="btn-next", variant="primary")
                     yield Button("← Назад", id="btn-back", variant="default")
@@ -79,6 +85,7 @@ class CodingScreen(Screen):
 
         editor = self.query_one("#code-editor", TextArea)
         editor.load_text(task.starter_code)
+        self.query_one("#test-result", Label).update("")
 
         solution_box = self.query_one("#solution-box")
         solution_box.remove_class("visible")
@@ -112,6 +119,20 @@ class CodingScreen(Screen):
         editor = self.query_one("#code-editor", TextArea)
         editor.load_text(task.starter_code)
         self.query_one("#hint-text", Label).update("")
+        self.query_one("#test-result", Label).update("")
+
+    def action_run_tests(self) -> None:
+        task = self._tasks[self._index]
+        code = self.query_one("#code-editor", TextArea).text
+        result = run_coding_tests(task.id, code)
+        summary = (
+            f"{result.message} | status={result.status} | passed={result.passed}/{result.total}"
+        )
+        self.query_one("#test-result", Label).update(summary)
+        if result.status == "passed":
+            p = get_or_create_progress(self.app.progress, task.id)
+            p.mark_seen(True)
+            save_progress(self.app.progress)
 
     def action_next_task(self) -> None:
         if not self._solution_visible:
@@ -133,6 +154,8 @@ class CodingScreen(Screen):
             self.action_show_solution()
         elif btn_id == "btn-reset":
             self.action_reset_code()
+        elif btn_id == "btn-tests":
+            self.action_run_tests()
         elif btn_id == "btn-next":
             self.action_next_task()
         elif btn_id == "btn-back":

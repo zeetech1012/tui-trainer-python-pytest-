@@ -371,3 +371,16 @@ Footer {
     color: $primary;
     text-style: bold;
 }
+
+#wiki-practice-controls {
+    margin-top: 2;
+    padding-top: 1;
+    border-top: solid $primary;
+    layout: horizontal;
+    height: 5;
+    align: center middle;
+}
+
+#wiki-practice-controls Button {
+    margin: 0 1;
+}

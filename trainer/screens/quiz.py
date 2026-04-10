@@ -6,6 +6,7 @@ from textual.app import ComposeResult
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label, Markdown, Static
 
+from trainer.domain import filtered_or_all
 from trainer.models import QuizQuestion
 from trainer.storage import get_or_create_progress, save_progress
 
@@ -22,8 +23,9 @@ class QuizScreen(Screen):
         ("escape", "back", "Назад"),
     ]
 
-    def __init__(self) -> None:
+    def __init__(self, topic_filter: list[str] | None = None) -> None:
         super().__init__()
+        self._topic_filter = topic_filter
         self._questions: list[QuizQuestion] = []
         self._index: int = 0
         self._answered: bool = False
@@ -31,7 +33,7 @@ class QuizScreen(Screen):
         self._session_total: int = 0
 
     def on_mount(self) -> None:
-        self._questions = list(self.app.questions["quiz"])
+        self._questions = filtered_or_all(self.app.questions["quiz"], self._topic_filter)
         random.shuffle(self._questions)
         self._show_question()
 

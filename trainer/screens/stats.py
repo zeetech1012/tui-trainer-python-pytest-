@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from collections import defaultdict
-
 from textual.app import ComposeResult
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Footer, Header, Label, Static
+
+from trainer.domain import compute_section_metrics, compute_topic_metrics
 
 
 class StatsScreen(Screen):
@@ -46,24 +46,20 @@ class StatsScreen(Screen):
 
         total_all = 0
         seen_all = 0
-        correct_all = 0
 
         for section_name, items in sections.items():
-            total = len(items)
-            seen = sum(1 for item in items if item.id in progress and progress[item.id].seen > 0)
-            correct = sum(
-                progress[item.id].correct for item in items if item.id in progress
-            )
-            total_attempts = sum(
-                progress[item.id].seen for item in items if item.id in progress
-            )
-            accuracy = round(correct / total_attempts * 100, 1) if total_attempts > 0 else 0.0
+            section = compute_section_metrics(items, progress)
 
-            table.add_row(section_name, str(total), str(seen), str(correct), f"{accuracy}%")
+            table.add_row(
+                section_name,
+                str(section.total_items),
+                str(section.seen_items),
+                str(section.correct_attempts),
+                f"{section.accuracy}%",
+            )
 
-            total_all += total
-            seen_all += seen
-            correct_all += correct
+            total_all += section.total_items
+            seen_all += section.seen_items
 
         table.add_row("─" * 12, "─" * 6, "─" * 12, "─" * 10, "─" * 10)
 
@@ -82,21 +78,9 @@ class StatsScreen(Screen):
             f"{overall_accuracy}%",
         )
 
-        topics: dict[str, dict[str, int]] = defaultdict(lambda: {"seen": 0, "correct": 0, "total": 0})
-        for category in questions.values():
-            for item in category:
-                topics[item.topic]["total"] += 1
-                if item.id in progress:
-                    topics[item.topic]["seen"] += progress[item.id].seen
-                    topics[item.topic]["correct"] += progress[item.id].correct
-
-        weakest = sorted(
-            topics.items(),
-            key=lambda x: x[1]["correct"] / max(x[1]["seen"], 1),
-        )
-
+        weakest = [m for m in compute_topic_metrics(questions, progress) if m.attempts > 0][:3]
         weak_str = " | ".join(
-            f"{t} ({d['correct']}/{d['seen']})" for t, d in weakest[:3] if d["seen"] > 0
+            f"{m.topic} ({m.correct_attempts}/{m.attempts})" for m in weakest
         )
         summary = f"Всего карточек: {total_all} | Активных сессий: {total_attempts_all}"
         if weak_str:

@@ -35,6 +35,29 @@ labels = ["even" if x % 2 == 0 else "odd" for x in range(6)]
 # ["even", "odd", "even", "odd", "even", "odd"]
 ```
 
+### Парсинг API-ответов: List of Dicts (База QA)
+
+```python
+users = [
+    {"name": "Иван", "age": 17},
+    {"name": "Анна", "age": 22},
+    {"name": "Петр", "age": 15},
+]
+
+# 1. Извлечь список всех имён:
+names = [u["name"] for u in users]
+# ["Иван", "Анна", "Петр"]
+
+# 2. Отфильтровать только совершеннолетних (условие):
+adults = [u["name"] for u in users if u["age"] >= 18]
+# ["Анна"]
+
+# 3. Подсчитать общую сумму в корзине:
+cart = [{"price": 100}, {"price": 500}]
+total = sum([item["price"] for item in cart])
+# 600
+```
+
 ### Вложенные comprehensions (nested)
 
 ```python

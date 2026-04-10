@@ -4,6 +4,7 @@ from textual.app import ComposeResult
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label, Markdown, Static
 
+from trainer.domain import filtered_or_all
 from trainer.models import TheoryCard
 from trainer.storage import get_or_create_progress, save_progress
 
@@ -71,11 +72,7 @@ class FlashcardScreen(Screen):
         self._qa_visible: bool = False
 
     def on_mount(self) -> None:
-        all_cards = list(self.app.questions["theory"])
-        if self._topic_filter:
-            filtered = [c for c in all_cards if c.topic in self._topic_filter]
-            all_cards = filtered if filtered else all_cards
-        self._cards = all_cards
+        self._cards = filtered_or_all(self.app.questions["theory"], self._topic_filter)
         self._sort_cards()
         self._show_card()
 

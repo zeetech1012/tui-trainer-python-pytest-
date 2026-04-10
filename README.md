@@ -9,11 +9,12 @@
 
 | Модуль | Описание |
 |--------|----------|
-| 📚 **Флэшкарточки** | 73 карточки по теории — вопрос → ответ → QA-контекст |
+| 📚 **Флэшкарточки** | 76 карточек по теории — вопрос → ответ → QA-контекст |
 | ✅ **Квиз** | 42 вопроса с мультичойсом и объяснением |
 | 💻 **Кодинг** | 40 задач как на реальном собесе с подсказками и решением |
-| 📖 **Wiki** | 20 статей-справочников: от базового Python до API-тестирования |
+| 📖 **Wiki** | 25 статей-справочников: от базового Python до Playwright |
 | 📊 **Статистика** | Прогресс по темам, точность, слабые места |
+| 🌐 **Web MVP** | FastAPI + browser client (Quiz/Coding/Wiki/Roadmap/Skill Matrix) |
 
 ---
 
@@ -67,6 +68,17 @@ pip install -r requirements.txt
 python3 -m trainer
 ```
 
+### Web запуск (новый режим)
+
+```bash
+# Запуск web-клиента и API
+./run_web.sh
+# или
+python3 -m web
+```
+
+После старта открой: `http://127.0.0.1:8008`
+
 ---
 
 ## Wiki — справочник
@@ -96,10 +108,16 @@ wiki/
 │   ├── parametrize.md      — @pytest.mark.parametrize, ids
 │   ├── mocking.md          — MagicMock, patch, monkeypatch, responses
 │   └── markers.md          — skip, xfail, кастомные маркеры
-└── 05_api_testing/
-    ├── requests_basics.md  — GET/POST/PUT/DELETE, Session, timeout
-    ├── assertions.md       — статус, схема, jsonschema, Pydantic
-    └── mock_api.md         — responses, respx, pytest-mock
+├── 05_api_testing/
+│   ├── requests_basics.md  — GET/POST/PUT/DELETE, Session, timeout
+│   ├── assertions.md       — статус, схема, jsonschema, Pydantic
+│   └── mock_api.md         — responses, respx, pytest-mock
+└── 06_playwright/
+    ├── basics.md           — архитектура e2e и setup
+    ├── actions.md          — click/fill/type/keyboard/mouse
+    ├── assertions.md       — auto-wait и expect API
+    ├── locators.md         — role/text/testid/css/xpath
+    └── fixtures_and_pages.md — POM и фикстуры
 ```
 
 Статьи читаются прямо в TUI (кнопка **📖 Wiki**) или в любом Markdown-редакторе.
@@ -113,8 +131,9 @@ wiki/
 |--------|----------|
 | `📚 Флэшкарточки` | Режим карточек |
 | `✅ Квиз` | Мультичойс |
-| `💻 Задачи` | Кодинг |
+| `💻 Задачи` | Кодинг + pytest-check |
 | `🎯 По теме` | Фильтр по топику |
+| `🎤 Mock Interview mode` | Сессия 45 минут + skill matrix |
 | `📖 Wiki` | Справочник |
 | `📊 Статистика` | Прогресс |
 
@@ -158,6 +177,8 @@ wiki/
 | Python | 3.9+ | основной язык |
 | [Textual](https://github.com/Textualize/textual) | ≥0.50 | TUI-фреймворк |
 | [Rich](https://github.com/Textualize/rich) | ≥13.7 | форматирование в терминале |
+| [FastAPI](https://fastapi.tiangolo.com/) | ≥0.116 | backend API для web-клиента |
+| [Uvicorn](https://www.uvicorn.org/) | ≥0.35 | ASGI сервер для web режима |
 
 ---
 
@@ -165,10 +186,14 @@ wiki/
 
 ```
 .
-├── trainer/                  # TUI-приложение
+├── trainer/                  # TUI-приложение + доменные сервисы
 │   ├── main.py               # точка входа, TrainerApp
 │   ├── models.py             # TheoryCard, CodingTask, QuizQuestion
 │   ├── storage.py            # JSON I/O (questions, progress)
+│   ├── domain.py             # фильтры, метрики, skill matrix
+│   ├── course_service.py     # переиспользуемый слой для TUI/Web
+│   ├── coding_tests.py       # pytest-runner для coding задач
+│   ├── wiki_index.py         # единый индекс wiki
 │   ├── app.tcss              # стили Textual
 │   └── screens/
 │       ├── menu.py           # главное меню
@@ -177,13 +202,19 @@ wiki/
 │       ├── coding.py         # режим кодинга
 │       ├── wiki.py           # Wiki-браузер
 │       ├── stats.py          # статистика
-│       └── topic_filter.py   # фильтр по темам
-├── wiki/                     # 20 Markdown-статей
+│       ├── topic_filter.py   # фильтр по темам
+│       └── interview.py      # mock interview режим
+├── web/
+│   ├── app.py                # FastAPI app
+│   ├── __main__.py           # python -m web
+│   └── static/               # HTML/CSS/JS web MVP
+├── wiki/                     # 25 Markdown-статей
 ├── data/
 │   └── questions.json        # база вопросов (155 шт.)
 ├── .cursorrules              # AI-правила для Cursor IDE
 ├── requirements.txt
-└── run.sh
+├── run.sh
+└── run_web.sh
 ```
 
 ---

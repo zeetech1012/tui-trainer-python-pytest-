@@ -656,6 +656,33 @@
       "answer": "**Сопоставление с классами** — самое мощное применение match:\n\n```python\nfrom dataclasses import dataclass\n\n@dataclass\nclass Point:\n    x: float\n    y: float\n\n@dataclass\nclass Circle:\n    center: Point\n    radius: float\n\n@dataclass\nclass Rectangle:\n    top_left: Point\n    bottom_right: Point\n\ndef describe_shape(shape):\n    match shape:\n        case Circle(center=Point(x=0, y=0), radius=r):\n            return f'Circle at origin, r={r}'\n        case Circle(center=Point(x=x, y=y), radius=r):\n            return f'Circle at ({x},{y}), r={r}'\n        case Rectangle(top_left=Point(x=x1), bottom_right=Point(x=x2)):\n            width = x2 - x1\n            return f'Rectangle width={width}'\n        case _:\n            return 'Unknown shape'\n```\n\n**AS-паттерн** — захватить весь объект И его части:\n```python\nmatch command.split():\n    case ['go', direction] as cmd:\n        print(f'Full command: {cmd}, direction: {direction}')\n    case ['stop']:\n        print('Stopping')\n```\n\n**На собесе:** match с dataclasses — элегантная замена длинным `isinstance()` цепочкам. Демонстрирует знание современного Python.",
       "difficulty": "hard",
       "qa_context": "В тестах: `match api_response: case {'status': 'ok', 'data': data}: assert_data(data) case {'status': 'error', 'message': msg}: ...` — деструктуризация JSON-ответа."
+    },
+    {
+      "id": "t100",
+      "topic": "collections",
+      "question": "Как распарсить список словарей (List of Dicts) и отфильтровать его? (Типичная задача QA)",
+      "answer": "Список словарей `users = [{'name': 'A', 'age': 20}, {'name': 'B', 'age': 15}]`.\nКлассический цикл:\n```python\nadults = []\nfor user in users:\n    if user['age'] > 18:\n        adults.append(user['name'])\n```\nЧерез List Comprehension (уровень Middle):\n```python\nadults = [user['name'] for user in users if user['age'] > 18]\n```\nЛовушка: частая ошибка обращаться к самому списку `users['age']` вместо временной переменной цикла `user['age']`.",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "Парсинг JSON-ответов от API. 90% ответов REST API — это списки словарей."
+    },
+    {
+      "id": "t101",
+      "topic": "strings",
+      "question": "Как правильно узнать длину строки или списка в Python?",
+      "answer": "Использовать встроенную функцию `len()`. Пример: `len(password) > 8` или `len(users) == 0`.\n\nЛовушка: В Python нет метода `.length` (как в Java/JS) или `.len()`. Запись `password.len()` вызовет AttributeError, а `len.password` — SyntaxError.",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "Проверка длины списка в ответах API (`assert len(items) > 0`) или валидация длины строк (пароли, токены)."
+    },
+    {
+      "id": "t102",
+      "topic": "collections",
+      "question": "Как просуммировать значения по определенному ключу в списке словарей?",
+      "answer": "Использовать встроенную функцию `sum()` вместе с генератором списка.\nПример корзины: `cart = [{'price': 100}, {'price': 200}]`\nРешение:\n```python\ntotal = sum([item['price'] for item in cart])\n```\nЛовушка: `sum()` складывает числа. Если `price` пришел как строка `'100'`, нужно сначала привести к `int`: `sum([int(item['price']) for item in cart])`.",
+      "difficulty": "medium",
+      "priority": 1,
+      "qa_context": "Подсчет итоговой суммы заказа в e-commerce (корзина) или проверка тоталов в финансовом API."
     }
   ],
   "coding": [

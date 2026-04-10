@@ -62,6 +62,18 @@ if response and response.get("status") == "ok":
 for item in items:
     process(item)
 
+# Практика QA: Перебор списка словарей (List of Dicts)
+# Очень частый сценарий — парсинг ответа от API (JSON)
+users = [
+    {"name": "Иван", "age": 17},
+    {"name": "Анна", "age": 22}
+]
+
+adults = []
+for user in users:  # user — временная переменная (один словарик)
+    if user["age"] >= 18:
+        adults.append(user["name"])  # Сохраняем имя в новый список
+
 # С индексом — enumerate
 for index, item in enumerate(items):
     print(f"{index}: {item}")
