@@ -1,6 +1,4 @@
 // ─── Markdown + highlight.js setup ───────────────────────────────────────────
-hljs.registerLanguage("python", window.hljsLangPython || (() => ({})));
-
 marked.use({
   renderer: {
     code(code, lang) {
