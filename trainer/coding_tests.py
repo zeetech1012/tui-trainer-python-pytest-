@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,7 @@ class CodingRunResult:
     message: str
 
 
+@lru_cache(maxsize=1)
 def load_coding_test_suites() -> dict[str, CodingTaskTestSuite]:
     if not CODING_TESTS_FILE.exists():
         return {}

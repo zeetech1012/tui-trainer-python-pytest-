@@ -12,6 +12,36 @@
         "name": "handles_empty_list",
         "args": [[]],
         "expected": []
+      },
+      {
+        "name": "single_element_returns_same",
+        "args": [[42]],
+        "expected": [42]
+      },
+      {
+        "name": "all_duplicates_returns_one_element",
+        "args": [[5, 5, 5, 5]],
+        "expected": [5]
+      },
+      {
+        "name": "already_unique_list_unchanged",
+        "args": [[1, 2, 3, 4]],
+        "expected": [1, 2, 3, 4]
+      },
+      {
+        "name": "preserves_order_not_sorted",
+        "args": [[3, 1, 2, 1, 3]],
+        "expected": [3, 1, 2]
+      },
+      {
+        "name": "works_with_strings",
+        "args": [["a", "b", "a", "c"]],
+        "expected": ["a", "b", "c"]
+      },
+      {
+        "name": "works_with_negative_numbers",
+        "args": [[-1, -2, -1, 0]],
+        "expected": [-1, -2, 0]
       }
     ]
   },
@@ -28,6 +58,36 @@
         "name": "returns_none_for_single_unique_value",
         "args": [[7, 7, 7]],
         "expected": null
+      },
+      {
+        "name": "returns_none_for_empty_list",
+        "args": [[]],
+        "expected": null
+      },
+      {
+        "name": "returns_none_for_single_element",
+        "args": [[42]],
+        "expected": null
+      },
+      {
+        "name": "two_distinct_elements",
+        "args": [[3, 1]],
+        "expected": 1
+      },
+      {
+        "name": "negative_numbers",
+        "args": [[-1, -3, -2]],
+        "expected": -2
+      },
+      {
+        "name": "mixed_positive_and_negative",
+        "args": [[5, -1, 3, 5, 3]],
+        "expected": 3
+      },
+      {
+        "name": "sorted_descending_input",
+        "args": [[10, 8, 6, 4, 2]],
+        "expected": 8
       }
     ]
   },
@@ -44,6 +104,31 @@
         "name": "empty_string_returns_empty_dict",
         "args": [""],
         "expected": {}
+      },
+      {
+        "name": "single_char_repeated",
+        "args": ["aaaa"],
+        "expected": {"a": 4}
+      },
+      {
+        "name": "single_unique_char",
+        "args": ["x"],
+        "expected": {"x": 1}
+      },
+      {
+        "name": "counts_spaces",
+        "args": ["a b"],
+        "expected": {"a": 1, " ": 1, "b": 1}
+      },
+      {
+        "name": "case_sensitive",
+        "args": ["aAbB"],
+        "expected": {"a": 1, "A": 1, "b": 1, "B": 1}
+      },
+      {
+        "name": "digits_in_string",
+        "args": ["a1a1"],
+        "expected": {"a": 2, "1": 2}
       }
     ]
   },
@@ -60,6 +145,31 @@
         "name": "all_odd_returns_empty_list",
         "args": [[1, 3, 5]],
         "expected": []
+      },
+      {
+        "name": "empty_list_returns_empty",
+        "args": [[]],
+        "expected": []
+      },
+      {
+        "name": "all_even_numbers",
+        "args": [[2, 4, 6]],
+        "expected": [4, 16, 36]
+      },
+      {
+        "name": "zero_is_even",
+        "args": [[0, 1, 2]],
+        "expected": [0, 4]
+      },
+      {
+        "name": "negative_even_numbers",
+        "args": [[-2, -1, 3]],
+        "expected": [4]
+      },
+      {
+        "name": "single_even_element",
+        "args": [[6]],
+        "expected": [36]
       }
     ]
   },
@@ -76,6 +186,36 @@
         "name": "handles_all_invalid_values",
         "args": ["x,y,z"],
         "expected": []
+      },
+      {
+        "name": "empty_string_returns_empty",
+        "args": [""],
+        "expected": []
+      },
+      {
+        "name": "single_valid_number",
+        "args": ["42"],
+        "expected": [42]
+      },
+      {
+        "name": "handles_whitespace_around_numbers",
+        "args": [" 1 , 2 , 3 "],
+        "expected": [1, 2, 3]
+      },
+      {
+        "name": "negative_numbers_parsed",
+        "args": ["-1,-2,abc,-3"],
+        "expected": [-1, -2, -3]
+      },
+      {
+        "name": "all_valid_numbers",
+        "args": ["5,10,15"],
+        "expected": [5, 10, 15]
+      },
+      {
+        "name": "float_strings_skipped",
+        "args": ["1,2.5,3"],
+        "expected": [1, 3]
       }
     ]
   },
@@ -91,6 +231,36 @@
       {
         "name": "returns_false_for_non_anagrams",
         "args": ["cat", "dog"],
+        "expected": false
+      },
+      {
+        "name": "empty_strings_are_anagrams",
+        "args": ["", ""],
+        "expected": true
+      },
+      {
+        "name": "single_same_char",
+        "args": ["a", "a"],
+        "expected": true
+      },
+      {
+        "name": "different_lengths_not_anagram",
+        "args": ["ab", "abc"],
+        "expected": false
+      },
+      {
+        "name": "same_chars_different_case",
+        "args": ["ABC", "cba"],
+        "expected": true
+      },
+      {
+        "name": "identical_strings_are_anagrams",
+        "args": ["hello", "hello"],
+        "expected": true
+      },
+      {
+        "name": "one_extra_char_not_anagram",
+        "args": ["rat", "rats"],
         "expected": false
       }
     ]

@@ -101,7 +101,7 @@
    > Ответ...
    ```
 
-3. Зарегистрируй статью в `trainer/screens/wiki.py` в списке `WIKI_STRUCTURE`:
+3. Зарегистрируй статью в `trainer/wiki_index.py` в словаре `WIKI_STRUCTURE`:
    ```python
    ("my_article", "04_pytest/my_article.md", "Название статьи"),
    ```
@@ -117,10 +117,13 @@ pip install -r requirements.txt
 # Запустить тренажёр
 python3 -m trainer
 
+# Запустить тесты проекта
+pytest
+
 # Проверить что все файлы Wiki существуют
 python3 -c "
-from trainer.screens.wiki import ALL_ARTICLES, WIKI_ROOT
-missing = [fp for _, fp, _, _ in ALL_ARTICLES if not (WIKI_ROOT / fp).exists()]
+from trainer.wiki_index import ALL_ARTICLES, WIKI_ROOT
+missing = [fp for _, fp, _ in ALL_ARTICLES if not (WIKI_ROOT / fp).exists()]
 print('Missing:', missing or 'None')
 "
 ```

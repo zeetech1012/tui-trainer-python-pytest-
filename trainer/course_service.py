@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
 
-from trainer.domain import compute_section_metrics, compute_topic_metrics, filtered_or_all
+from trainer.domain import (
+    ModeName,
+    compute_section_metrics,
+    compute_topic_metrics,
+    filtered_or_all,
+)
 from trainer.models import CodingTask, QuestionProgress, QuizQuestion, TheoryCard
 from trainer.storage import (
     get_or_create_progress,
@@ -11,8 +15,6 @@ from trainer.storage import (
     load_questions,
     save_progress,
 )
-
-ModeName = Literal["theory", "quiz", "coding"]
 
 
 @dataclass

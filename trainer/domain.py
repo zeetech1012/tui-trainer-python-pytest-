@@ -60,9 +60,16 @@ def compute_section_metrics(
 ) -> SectionMetrics:
     data = list(items)
     total_items = len(data)
-    seen_items = sum(1 for item in data if progress.get(item.id, QuestionProgress()).seen > 0)
-    total_attempts = sum(progress.get(item.id, QuestionProgress()).seen for item in data)
-    correct_attempts = sum(progress.get(item.id, QuestionProgress()).correct for item in data)
+    seen_items = 0
+    total_attempts = 0
+    correct_attempts = 0
+    for item in data:
+        p = progress.get(item.id)
+        if p is not None:
+            if p.seen > 0:
+                seen_items += 1
+            total_attempts += p.seen
+            correct_attempts += p.correct
     accuracy = round(correct_attempts / total_attempts * 100, 1) if total_attempts else 0.0
     return SectionMetrics(
         total_items=total_items,

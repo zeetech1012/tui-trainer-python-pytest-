@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
 
 
 @dataclass
@@ -45,7 +44,7 @@ class QuizQuestion:
 class QuestionProgress:
     seen: int = 0
     correct: int = 0
-    last_seen: Optional[str] = None
+    last_seen: str | None = None
 
     def mark_seen(self, is_correct: bool) -> None:
         self.seen += 1
