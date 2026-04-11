@@ -20,6 +20,7 @@
 
 | Статья | Темы |
 |--------|------|
+| [Python с нуля: синтаксис и символы](01_basics/python_syntax_guide.md) | операторы, условия, циклы, функции, `is` vs `==`, ошибки junior |
 | [Функции](01_basics/functions.md) | def, аргументы, `*args`, `**kwargs`, type hints, lambda |
 | [Строки](01_basics/strings.md) | методы строк, f-strings, `split` / `strip` / `join`, срезы |
 | [Управление потоком](01_basics/control_flow.md) | `if/elif/else`, циклы `for/while`, `try/except/finally` |
@@ -34,6 +35,7 @@
 | [Словари (dict)](02_collections/dicts.md) | методы, вложенные словари, `get`, `setdefault`, merge |
 | [Множества и кортежи](02_collections/sets_tuples.md) | `set`, `frozenset`, `tuple`, операции над множествами |
 | [Comprehensions](02_collections/comprehensions.md) | list / dict / set comprehensions, генераторы, `yield` |
+| [Live coding по массивам](02_collections/live_coding_arrays.md) | срезы, enumerate, zip, dict-паттерны, edge-кейсы |
 
 ---
 
@@ -54,6 +56,7 @@
 | Статья | Темы |
 |--------|------|
 | [Основы pytest](04_pytest/basics.md) | `assert`, структура теста, запуск, именование |
+| [Best practices для QA](04_pytest/qa_best_practices.md) | AAA, fixtures, scope, parametrize, monkeypatch, checklist |
 | [Фикстуры](04_pytest/fixtures.md) | `@pytest.fixture`, scope, `yield`, `conftest.py` |
 | [Параметризация](04_pytest/parametrize.md) | `@pytest.mark.parametrize`, комбинации, ids |
 | [Моки](04_pytest/mocking.md) | `unittest.mock`, `MagicMock`, `patch`, `monkeypatch` |

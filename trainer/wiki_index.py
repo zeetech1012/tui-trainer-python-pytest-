@@ -11,6 +11,7 @@ WIKI_STRUCTURE: list[tuple[str, str, str, list[tuple[str, str, str, str]]]] = [
         "Основы Python",
         "🐍",
         [
+            ("python_syntax", "01_basics/python_syntax_guide.md", "Python с нуля: синтаксис и символы", "strings"),
             ("functions", "01_basics/functions.md", "Функции", "functions"),
             ("strings", "01_basics/strings.md", "Строки", "strings"),
             ("control_flow", "01_basics/control_flow.md", "Управление потоком", "errors"),
@@ -25,6 +26,7 @@ WIKI_STRUCTURE: list[tuple[str, str, str, list[tuple[str, str, str, str]]]] = [
             ("dicts", "02_collections/dicts.md", "Словари (dict)", "dict"),
             ("sets_tuples", "02_collections/sets_tuples.md", "Множества и кортежи", "set"),
             ("comprehensions", "02_collections/comprehensions.md", "Comprehensions", "comprehensions"),
+            ("live_coding_arrays", "02_collections/live_coding_arrays.md", "Live coding по массивам", "algorithms"),
         ],
     ),
     (
@@ -45,6 +47,7 @@ WIKI_STRUCTURE: list[tuple[str, str, str, list[tuple[str, str, str, str]]]] = [
         "🧪",
         [
             ("pytest_basics", "04_pytest/basics.md", "Основы pytest", "pytest"),
+            ("pytest_best_practices", "04_pytest/qa_best_practices.md", "Best practices для QA", "pytest"),
             ("fixtures", "04_pytest/fixtures.md", "Фикстуры", "pytest"),
             ("parametrize", "04_pytest/parametrize.md", "Параметризация", "pytest"),
             ("mocking", "04_pytest/mocking.md", "Моки", "pytest"),

@@ -26,7 +26,7 @@ class CourseSnapshot:
 
 
 class CourseService:
-    """Reusable domain service for both TUI and web API."""
+    """Reusable domain service for web API."""
 
     def __init__(self) -> None:
         self.questions: dict[str, list[TheoryCard | QuizQuestion | CodingTask]] = load_questions()

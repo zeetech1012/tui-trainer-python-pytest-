@@ -683,6 +683,168 @@
       "difficulty": "medium",
       "priority": 1,
       "qa_context": "Подсчет итоговой суммы заказа в e-commerce (корзина) или проверка тоталов в финансовом API."
+    },
+    {
+      "id": "t103",
+      "topic": "strings",
+      "question": "Какие базовые символы и операторы Python нужно знать junior-уровню?",
+      "answer": "Минимальный набор:\n- `=` присваивание\n- `==`, `!=`, `>`, `<`, `>=`, `<=` сравнение\n- `+`, `-`, `*`, `/`, `//`, `%`, `**` арифметика\n- `and`, `or`, `not` логика\n- `in`, `not in` проверка вхождения\n- `is`, `is not` проверка идентичности объекта\n\nВажно: `is` нельзя использовать для сравнения строк/чисел на равенство. Для значения используй `==`.\n\n```python\nx = 10\nif x % 2 == 0 and x > 5:\n    print('ok')\n```",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "В автотестах операторы используются в assert-проверках и фильтрации ответов API."
+    },
+    {
+      "id": "t104",
+      "topic": "functions",
+      "question": "Как правильно объявлять и вызывать функции в Python?",
+      "answer": "Базовый синтаксис:\n```python\ndef add(a: int, b: int) -> int:\n    return a + b\n```\n\nРекомендации:\n1) Названия функций в snake_case\n2) Аргументы и возвращаемое значение с type hints\n3) Одна функция — одна ответственность\n4) Используй значения по умолчанию аккуратно (`None`, а не mutable объекты)\n\nПлохой пример:\n```python\ndef add_item(x, arr=[]):\n    arr.append(x)\n    return arr\n```\nПравильно:\n```python\ndef add_item(x: int, arr: list[int] | None = None) -> list[int]:\n    arr = arr or []\n    arr.append(x)\n    return arr\n```",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "В тест-утилитах функции помогают переиспользовать подготовку данных и уменьшить дубли."
+    },
+    {
+      "id": "t105",
+      "topic": "errors",
+      "question": "Как работает try/except/finally и когда использовать raise?",
+      "answer": "`try` — код, где может быть ошибка.\n`except` — обработка конкретного исключения.\n`finally` — выполнится всегда (освобождение ресурсов).\n\n```python\ntry:\n    value = int(raw)\nexcept ValueError:\n    raise ValueError('Ожидалось целое число')\nfinally:\n    print('cleanup')\n```\n\nНе перехватывай `Exception` без необходимости. Лучше ловить конкретные типы (`ValueError`, `KeyError`, `TypeError`).",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "В тестах важно явно падать с понятной причиной, а не проглатывать ошибку."
+    },
+    {
+      "id": "t106",
+      "topic": "modules",
+      "question": "Как устроены модули и импорты в Python проекте?",
+      "answer": "Модуль — это `.py` файл. Пакет — папка с модулями.\n\nТиповые импорты:\n```python\nimport math\nfrom pathlib import Path\nfrom mypkg.api_client import ApiClient\n```\n\nПрактика:\n- Импорты в начале файла\n- Не использовать `from x import *`\n- Группировать: stdlib → third-party → local\n- Для запуска как скрипта использовать:\n```python\nif __name__ == '__main__':\n    main()\n```",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "Чистые импорты делают автотесты предсказуемыми и упрощают структуру framework-проекта."
+    },
+    {
+      "id": "t107",
+      "topic": "files",
+      "question": "Как безопасно читать и писать файлы в Python?",
+      "answer": "Используй контекстный менеджер `with`, чтобы файл закрывался автоматически.\n\n```python\nfrom pathlib import Path\n\npath = Path('data.txt')\npath.write_text('hello', encoding='utf-8')\ntext = path.read_text(encoding='utf-8')\n```\n\nДля JSON:\n```python\nimport json\nwith open('data.json', encoding='utf-8') as f:\n    data = json.load(f)\n```\n\nНе забывай `encoding='utf-8'` для русского текста.",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "В QA это нужно для чтения фикстур, схем, тестовых данных и логов."
+    },
+    {
+      "id": "t108",
+      "topic": "typing",
+      "question": "Зачем нужны type hints и какие базовые аннотации использовать?",
+      "answer": "Type hints улучшают читаемость и помогают IDE/линтерам ловить ошибки раньше.\n\nБазовые типы:\n- `int`, `str`, `bool`, `float`\n- `list[int]`, `dict[str, int]`\n- `int | None` (или `Optional[int]`)\n\n```python\ndef parse_ids(raw: str) -> list[int]:\n    return [int(x) for x in raw.split(',') if x.strip()]\n```\n\nАннотации не делают runtime-валидацию автоматически, но сильно помогают в поддержке кода.",
+      "difficulty": "easy",
+      "priority": 2,
+      "qa_context": "В автотестах type hints ускоряют рефакторинг и уменьшают ошибки в helper-функциях."
+    },
+    {
+      "id": "t109",
+      "topic": "pytest",
+      "question": "Какие базовые best practices pytest обязательны для junior QA?",
+      "answer": "Практики:\n1) Имена файлов `test_*.py`, имена тестов `test_<что_проверяем>`\n2) Arrange → Act → Assert структура\n3) Использовать фикстуры для setup/teardown\n4) Параметризация вместо copy-paste тестов\n5) `pytest.raises` для проверки ошибок\n\nПример:\n```python\nimport pytest\n\n@pytest.mark.parametrize('raw, expected', [('1,2', [1,2]), ('', [])])\ndef test_parse_ids(raw, expected):\n    assert parse_ids(raw) == expected\n```",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "Это базовый стандарт командной разработки, который часто проверяют на собеседовании."
+    },
+    {
+      "id": "t110",
+      "topic": "pytest",
+      "question": "Когда использовать фикстуры с разным scope и зачем yield в фикстуре?",
+      "answer": "`scope` управляет временем жизни фикстуры:\n- `function` — на каждый тест\n- `class` — на класс\n- `module` — на модуль\n- `session` — на весь запуск\n\n`yield` нужен для teardown:\n```python\nimport pytest\n\n@pytest.fixture\ndef db_conn(tmp_path):\n    conn = create_db(tmp_path)\n    yield conn\n    conn.close()\n```\n\nДля тяжелых объектов (токен, клиент) часто выбирают `session`, для изоляции данных — `function`.",
+      "difficulty": "medium",
+      "priority": 2,
+      "qa_context": "Неправильный scope часто вызывает flaky-тесты и утечки состояния."
+    },
+    {
+      "id": "t111",
+      "topic": "pytest",
+      "question": "Как правильно делать monkeypatch в pytest?",
+      "answer": "Используй built-in фикстуру `monkeypatch` для временной подмены поведения в тесте.\n\n```python\nfrom pathlib import Path\n\ndef get_config_dir() -> Path:\n    return Path.home() / '.config'\n\ndef test_get_config_dir(monkeypatch):\n    monkeypatch.setattr(Path, 'home', lambda: Path('/tmp/test-home'))\n    assert get_config_dir() == Path('/tmp/test-home/.config')\n```\n\nПодмена действует только в текущем тесте и автоматически откатывается после него.",
+      "difficulty": "medium",
+      "priority": 2,
+      "qa_context": "Позволяет тестировать код без зависимости от реального окружения (HOME, ENV, внешние сервисы)."
+    },
+    {
+      "id": "t112",
+      "topic": "api_testing",
+      "question": "Какие проверки в API-тесте обязательны помимо status code?",
+      "answer": "Минимальный набор:\n1) Status code\n2) Структура JSON (ключи, типы)\n3) Бизнес-значения (например, `id > 0`)\n4) Время ответа (если есть SLA)\n5) Негативные сценарии (4xx/5xx)\n\n```python\nresp = requests.get(url)\nassert resp.status_code == 200\nbody = resp.json()\nassert 'id' in body\nassert isinstance(body['id'], int)\nassert body['id'] > 0\n```\n\nЧастая ошибка junior-уровня: проверять только `200` без проверки содержимого.",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "На собеседовании это часто спрашивают как критерий зрелости тест-дизайна."
+    },
+    {
+      "id": "t113",
+      "topic": "list",
+      "question": "Как работают срезы в Python и что означают [start:stop:step]?",
+      "answer": "Срез имеет форму `items[start:stop:step]`.\n- `start` включительно\n- `stop` НЕ включительно\n- `step` шаг\n\nПримеры:\n```python\nnums = [0, 1, 2, 3, 4, 5]\nnums[1:4]   # [1, 2, 3]\nnums[:3]    # [0, 1, 2]\nnums[::2]   # [0, 2, 4]\nnums[::-1]  # реверс\n```\n\nЧастая ошибка: ожидать что `stop` включается в результат.",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "Срезы часто применяются в автотестах: взять первые N записей, последние N логов, выбрать каждый второй элемент."
+    },
+    {
+      "id": "t114",
+      "topic": "list",
+      "question": "В чем разница между sorted() и list.sort()?",
+      "answer": "`sorted(iterable)` возвращает НОВЫЙ отсортированный список.\n`list.sort()` сортирует список НА МЕСТЕ и возвращает `None`.\n\n```python\nitems = [3, 1, 2]\nnew_items = sorted(items)  # [1, 2, 3], items не изменился\nitems.sort()               # items стал [1, 2, 3]\n```\n\nЛовушка собеседования: писать `x = items.sort()` и получить `None`.",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "В тестах лучше использовать `sorted()`, чтобы не мутировать исходные фикстуры."
+    },
+    {
+      "id": "t115",
+      "topic": "dict",
+      "question": "Как безопасно доставать значения из словаря без KeyError?",
+      "answer": "Используй `dict.get(key, default)`.\n\n```python\ndata = {'id': 1}\nname = data.get('name', 'unknown')  # не упадет\n```\n\nТакже полезно:\n- `setdefault` для значения по умолчанию\n- `in` для проверки ключа\n\n```python\nif 'email' in data:\n    ...\n```",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "При парсинге API-ответов поля могут отсутствовать, поэтому `get` безопаснее прямого доступа `data['field']`."
+    },
+    {
+      "id": "t116",
+      "topic": "dict",
+      "question": "Как итерироваться по словарю правильно?",
+      "answer": "Чаще всего нужны три варианта:\n```python\nfor k in d:            # ключи\nfor v in d.values():   # значения\nfor k, v in d.items(): # пары ключ-значение\n```\n\nЕсли нужно отсортировать по ключу:\n```python\nfor k in sorted(d):\n    print(k, d[k])\n```",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "Это база для валидации payload и сравнения фактического JSON с ожидаемым."
+    },
+    {
+      "id": "t117",
+      "topic": "tuple",
+      "question": "Зачем нужен tuple и чем он отличается от list?",
+      "answer": "`tuple` — неизменяемая коллекция.\n\nРазница:\n- `list` изменяемый (append, pop, sort)\n- `tuple` неизменяемый (без изменения структуры)\n\n```python\npoint = (10, 20)\nx, y = point  # распаковка\n```\n\nTuple полезен для фиксированных структур: координаты, пары `(key, value)`.",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "Кортежи часто приходят из `.items()` словарей и удобны для распаковки в циклах."
+    },
+    {
+      "id": "t118",
+      "topic": "list",
+      "question": "Когда использовать enumerate() при переборе массива?",
+      "answer": "`enumerate()` дает индекс и значение одновременно.\n\n```python\nitems = ['a', 'b', 'c']\nfor idx, value in enumerate(items):\n    print(idx, value)\n```\n\nМожно задать старт:\n```python\nfor idx, value in enumerate(items, start=1):\n    ...\n```",
+      "difficulty": "easy",
+      "priority": 1,
+      "qa_context": "Нужно когда в отчете об ошибке требуется и позиция элемента, и его значение."
+    },
+    {
+      "id": "t119",
+      "topic": "list",
+      "question": "Как объединять несколько последовательностей через zip()?",
+      "answer": "`zip(a, b)` соединяет элементы по позиции.\n\n```python\nnames = ['Ann', 'Bob']\nscores = [90, 80]\npairs = list(zip(names, scores))\n# [('Ann', 90), ('Bob', 80)]\n```\n\nВажно: длина результата равна минимальной длине входов.",
+      "difficulty": "easy",
+      "priority": 2,
+      "qa_context": "Полезно для сопоставления expected и actual значений в тестовых проверках."
+    },
+    {
+      "id": "t120",
+      "topic": "algorithms",
+      "question": "Что такое two pointers и почему это часто спрашивают на live coding?",
+      "answer": "Two pointers — техника с двумя индексами (обычно слева/справа), которая помогает решать задачи за O(n) без лишней памяти.\n\nПример: развернуть массив на месте.\n```python\nleft, right = 0, len(arr) - 1\nwhile left < right:\n    arr[left], arr[right] = arr[right], arr[left]\n    left += 1\n    right -= 1\n```\n\nЭту технику часто спрашивают для задач на строки и массивы.",
+      "difficulty": "medium",
+      "priority": 2,
+      "qa_context": "Даже в QA live coding часто дают задачи на массивы/строки, где two pointers дает оптимальное решение."
     }
   ],
   "coding": [
@@ -1275,6 +1437,426 @@
         "pytest.mark.asyncio — нужен для async тест-функций",
         "asyncio_mode = auto в pytest.ini — убирает необходимость явно ставить @pytest.mark.asyncio"
       ]
+    },
+    {
+      "id": "c041",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "easy",
+      "description": "Верни последние N элементов списка с помощью среза. Если n <= 0, верни пустой список.",
+      "starter_code": "def tail(items: list[int], n: int) -> list[int]:\n    # Используй срезы\n    pass",
+      "solution": "def tail(items: list[int], n: int) -> list[int]:\n    if n <= 0:\n        return []\n    return items[-n:]",
+      "hints": [
+        "Для последних элементов используй отрицательный индекс",
+        "Срез items[-n:] вернет хвост списка",
+        "Отдельно обработай n <= 0"
+      ],
+      "qa_context": "На собеседовании это проверяет понимание отрицательных индексов и базовых срезов."
+    },
+    {
+      "id": "c042",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "medium",
+      "description": "Циклически сдвинь список вправо на k позиций. Верни новый список.",
+      "starter_code": "def rotate_right(items: list[int], k: int) -> list[int]:\n    # Пример: [1,2,3,4], k=1 -> [4,1,2,3]\n    pass",
+      "solution": "def rotate_right(items: list[int], k: int) -> list[int]:\n    if not items:\n        return []\n    k %= len(items)\n    return items[-k:] + items[:-k] if k else items[:]",
+      "hints": [
+        "Не забудь k % len(items), чтобы убрать лишние обороты",
+        "Разбей на две части через срезы",
+        "Пустой список обработай отдельно"
+      ],
+      "qa_context": "Типовая live-coding задача на срезы и нормализацию параметров."
+    },
+    {
+      "id": "c043",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "medium",
+      "description": "Разбей список на чанки по size элементов. Последний чанк может быть короче.",
+      "starter_code": "def chunk_list(items: list[int], size: int) -> list[list[int]]:\n    # size > 0, иначе ValueError\n    pass",
+      "solution": "def chunk_list(items: list[int], size: int) -> list[list[int]]:\n    if size <= 0:\n        raise ValueError('size must be positive')\n    return [items[i:i + size] for i in range(0, len(items), size)]",
+      "hints": [
+        "Шаг в range должен быть равен size",
+        "Срез items[i:i+size] даст один чанк",
+        "Если size <= 0, подними ValueError"
+      ],
+      "qa_context": "Часто нужно делить данные на батчи в API/DB тестах."
+    },
+    {
+      "id": "c044",
+      "topic": "dict",
+      "priority": 1,
+      "difficulty": "medium",
+      "description": "Инвертируй словарь так, чтобы значения стали ключами, а ключи сгруппировались в список.",
+      "starter_code": "def invert_dict_grouped(data: dict[str, str]) -> dict[str, list[str]]:\n    # {'a':'x','b':'x','c':'y'} -> {'x':['a','b'],'y':['c']}\n    pass",
+      "solution": "def invert_dict_grouped(data: dict[str, str]) -> dict[str, list[str]]:\n    result: dict[str, list[str]] = {}\n    for key, value in data.items():\n        result.setdefault(value, []).append(key)\n    return result",
+      "hints": [
+        "Итерируйся по data.items()",
+        "setdefault создаст пустой список если ключа нет",
+        "append добавит исходный ключ в группу"
+      ],
+      "qa_context": "Проверяет умение работать с dict и группировкой — частая задача в обработке API данных."
+    },
+    {
+      "id": "c045",
+      "topic": "dict",
+      "priority": 1,
+      "difficulty": "medium",
+      "description": "Объедини два словаря с числами, суммируя значения по совпадающим ключам.",
+      "starter_code": "def merge_sum(a: dict[str, int], b: dict[str, int]) -> dict[str, int]:\n    # {'x':1,'y':2} + {'y':3,'z':4} -> {'x':1,'y':5,'z':4}\n    pass",
+      "solution": "def merge_sum(a: dict[str, int], b: dict[str, int]) -> dict[str, int]:\n    result = dict(a)\n    for key, value in b.items():\n        result[key] = result.get(key, 0) + value\n    return result",
+      "hints": [
+        "Начни с копии первого словаря",
+        "Для каждого ключа второго словаря прибавляй к текущему",
+        "Используй get(key, 0)"
+      ],
+      "qa_context": "Похоже на агрегацию метрик и счетчиков в тест-репортах."
+    },
+    {
+      "id": "c046",
+      "topic": "tuple",
+      "priority": 1,
+      "difficulty": "easy",
+      "description": "Поменяй местами каждую соседнюю пару элементов в кортеже. Если длина нечетная, последний элемент оставь.",
+      "starter_code": "def swap_pairs(values: tuple[int, ...]) -> tuple[int, ...]:\n    # (1,2,3,4,5) -> (2,1,4,3,5)\n    pass",
+      "solution": "def swap_pairs(values: tuple[int, ...]) -> tuple[int, ...]:\n    items = list(values)\n    for i in range(0, len(items) - 1, 2):\n        items[i], items[i + 1] = items[i + 1], items[i]\n    return tuple(items)",
+      "hints": [
+        "Удобно временно преобразовать tuple в list",
+        "Итерируйся с шагом 2",
+        "После перестановки верни tuple обратно"
+      ],
+      "qa_context": "Тренирует индексы и работу с неизменяемыми структурами."
+    },
+    {
+      "id": "c047",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "medium",
+      "description": "Верни индексы всех элементов, равных target.",
+      "starter_code": "def find_all_indices(items: list[int], target: int) -> list[int]:\n    # [1,2,1,3], target=1 -> [0,2]\n    pass",
+      "solution": "def find_all_indices(items: list[int], target: int) -> list[int]:\n    return [idx for idx, value in enumerate(items) if value == target]",
+      "hints": [
+        "Используй enumerate для получения (index, value)",
+        "Сделай list comprehension с условием",
+        "Если совпадений нет, верни пустой список"
+      ],
+      "qa_context": "Частая задача на перебор массива с сохранением позиции элемента."
+    },
+    {
+      "id": "c048",
+      "topic": "algorithms",
+      "priority": 2,
+      "difficulty": "medium",
+      "description": "Перемести все нули в конец списка, сохранив порядок остальных элементов.",
+      "starter_code": "def move_zeroes(items: list[int]) -> list[int]:\n    # [0,1,0,3,12] -> [1,3,12,0,0]\n    pass",
+      "solution": "def move_zeroes(items: list[int]) -> list[int]:\n    non_zero = [x for x in items if x != 0]\n    zero_count = len(items) - len(non_zero)\n    return non_zero + [0] * zero_count",
+      "hints": [
+        "Сначала выдели ненулевые элементы",
+        "Количество нулей можно вычислить по разнице длин",
+        "Сконкатенируй ненулевые и нужное число нулей"
+      ],
+      "qa_context": "Типичная live-coding задача на линейный проход и сохранение порядка."
+    },
+    {
+      "id": "c049",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "easy",
+      "description": "Верни каждый второй элемент списка, начиная с первого.",
+      "starter_code": "def take_every_second(items: list[int]) -> list[int]:\n    # Используй срезы\n    pass",
+      "solution": "def take_every_second(items: list[int]) -> list[int]:\n    return items[::2]",
+      "hints": [
+        "Нужен step в срезе",
+        "Срез с шагом 2: items[::2]",
+        "Пустой список должен вернуть []"
+      ],
+      "qa_context": "Проверяет понимание базового синтаксиса срезов."
+    },
+    {
+      "id": "c050",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "easy",
+      "description": "Верни список в обратном порядке с помощью среза.",
+      "starter_code": "def reverse_slice(items: list[int]) -> list[int]:\n    pass",
+      "solution": "def reverse_slice(items: list[int]) -> list[int]:\n    return items[::-1]",
+      "hints": [
+        "Используй отрицательный шаг",
+        "Реверс через срез: [::-1]",
+        "Не мутируй исходный список"
+      ],
+      "qa_context": "Классический live-coding warmup на срезы."
+    },
+    {
+      "id": "c051",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "easy",
+      "description": "Верни сумму соседних пар: [a,b,c,d] -> [a+b, b+c, c+d].",
+      "starter_code": "def pairwise_sum(items: list[int]) -> list[int]:\n    pass",
+      "solution": "def pairwise_sum(items: list[int]) -> list[int]:\n    return [items[i] + items[i + 1] for i in range(len(items) - 1)]",
+      "hints": [
+        "Нужны индексы от 0 до len(items)-2",
+        "Каждый элемент = items[i] + items[i+1]",
+        "Для списка длины < 2 результат пустой"
+      ],
+      "qa_context": "Паттерн на перебор с индексами и границами."
+    },
+    {
+      "id": "c052",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "medium",
+      "description": "Посчитай суммы окон длины k. Пример: [1,2,3,4], k=2 -> [3,5,7].",
+      "starter_code": "def sliding_window_sum(items: list[int], k: int) -> list[int]:\n    # Если k <= 0: ValueError\n    pass",
+      "solution": "def sliding_window_sum(items: list[int], k: int) -> list[int]:\n    if k <= 0:\n        raise ValueError('k must be positive')\n    if k > len(items):\n        return []\n    return [sum(items[i:i + k]) for i in range(len(items) - k + 1)]",
+      "hints": [
+        "Проверь k <= 0 отдельно",
+        "Окно i:i+k",
+        "Количество окон: len(items) - k + 1"
+      ],
+      "qa_context": "Часто спрашивают как базовый sliding window."
+    },
+    {
+      "id": "c053",
+      "topic": "algorithms",
+      "priority": 2,
+      "difficulty": "medium",
+      "description": "Слей два отсортированных списка в один отсортированный.",
+      "starter_code": "def merge_sorted(a: list[int], b: list[int]) -> list[int]:\n    # Реши через два указателя\n    pass",
+      "solution": "def merge_sorted(a: list[int], b: list[int]) -> list[int]:\n    i = j = 0\n    result: list[int] = []\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            result.append(a[i])\n            i += 1\n        else:\n            result.append(b[j])\n            j += 1\n    result.extend(a[i:])\n    result.extend(b[j:])\n    return result",
+      "hints": [
+        "Индексы i и j идут по двум массивам",
+        "Добавляй меньший из a[i], b[j]",
+        "После цикла добавь остаток"
+      ],
+      "qa_context": "Проверяет two pointers и аккуратность с остатком."
+    },
+    {
+      "id": "c054",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "medium",
+      "description": "Удали дубликаты строк без учета регистра, сохранив первое вхождение.",
+      "starter_code": "def dedup_case_insensitive(words: list[str]) -> list[str]:\n    pass",
+      "solution": "def dedup_case_insensitive(words: list[str]) -> list[str]:\n    seen: set[str] = set()\n    result: list[str] = []\n    for word in words:\n        lowered = word.lower()\n        if lowered not in seen:\n            seen.add(lowered)\n            result.append(word)\n    return result",
+      "hints": [
+        "Сравнивай в нижнем регистре",
+        "Сохраняй оригинальное первое вхождение",
+        "Используй set для O(1) проверки"
+      ],
+      "qa_context": "Частая практическая задача при нормализации тестовых данных."
+    },
+    {
+      "id": "c055",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "medium",
+      "description": "Сделай run-length encoding списка: [1,1,2] -> [[1,2],[2,1]].",
+      "starter_code": "def run_length_encode(items: list[int]) -> list[list[int]]:\n    pass",
+      "solution": "def run_length_encode(items: list[int]) -> list[list[int]]:\n    if not items:\n        return []\n    result: list[list[int]] = []\n    current = items[0]\n    count = 1\n    for value in items[1:]:\n        if value == current:\n            count += 1\n        else:\n            result.append([current, count])\n            current = value\n            count = 1\n    result.append([current, count])\n    return result",
+      "hints": [
+        "Отслеживай текущий элемент и счетчик",
+        "При смене значения фиксируй блок",
+        "Не забудь добавить последний блок"
+      ],
+      "qa_context": "Тренирует аккуратность в односкановых алгоритмах."
+    },
+    {
+      "id": "c056",
+      "topic": "dict",
+      "priority": 1,
+      "difficulty": "easy",
+      "description": "Посчитай частоту слов в списке (без Counter).",
+      "starter_code": "def word_frequency(words: list[str]) -> dict[str, int]:\n    pass",
+      "solution": "def word_frequency(words: list[str]) -> dict[str, int]:\n    freq: dict[str, int] = {}\n    for word in words:\n        freq[word] = freq.get(word, 0) + 1\n    return freq",
+      "hints": [
+        "Используй dict.get(key, 0)",
+        "Увеличивай счетчик на 1",
+        "Пустой список => {}"
+      ],
+      "qa_context": "Частый паттерн для агрегации результатов в тестах."
+    },
+    {
+      "id": "c057",
+      "topic": "dict",
+      "priority": 1,
+      "difficulty": "easy",
+      "description": "Верни ключ с максимальным значением в словаре. Если словарь пуст, верни None.",
+      "starter_code": "def max_key(data: dict[str, int]) -> str | None:\n    pass",
+      "solution": "def max_key(data: dict[str, int]) -> str | None:\n    if not data:\n        return None\n    return max(data, key=data.get)",
+      "hints": [
+        "Обработай пустой словарь",
+        "max(..., key=...) поможет выбрать по значению",
+        "Возвращается ключ, не значение"
+      ],
+      "qa_context": "Полезно для поиска доминирующего статуса/типа ошибки."
+    },
+    {
+      "id": "c058",
+      "topic": "tuple",
+      "priority": 1,
+      "difficulty": "easy",
+      "description": "Верни список сумм для каждого кортежа-пары. Пример: [(1,2),(3,4)] -> [3,7].",
+      "starter_code": "def sum_pairs(pairs: list[tuple[int, int]]) -> list[int]:\n    pass",
+      "solution": "def sum_pairs(pairs: list[tuple[int, int]]) -> list[int]:\n    return [a + b for a, b in pairs]",
+      "hints": [
+        "Используй распаковку a, b в цикле",
+        "Подходит list comprehension",
+        "Пустой список => []"
+      ],
+      "qa_context": "Тренирует распаковку tuple в цикле."
+    },
+    {
+      "id": "c059",
+      "topic": "list",
+      "priority": 2,
+      "difficulty": "medium",
+      "description": "Транспонируй матрицу (список списков).",
+      "starter_code": "def transpose(matrix: list[list[int]]) -> list[list[int]]:\n    # Предполагаем прямоугольную матрицу\n    pass",
+      "solution": "def transpose(matrix: list[list[int]]) -> list[list[int]]:\n    if not matrix:\n        return []\n    cols = len(matrix[0])\n    return [[row[c] for row in matrix] for c in range(cols)]",
+      "hints": [
+        "Внешний цикл по колонкам",
+        "Внутри собирай row[c] для каждой строки",
+        "Пустую матрицу обработай отдельно"
+      ],
+      "qa_context": "Частая задача на вложенные циклы и индексы."
+    },
+    {
+      "id": "c060",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "easy",
+      "description": "Разверни вложенный список на один уровень: [[1,2],[3]] -> [1,2,3].",
+      "starter_code": "def flatten_once(items: list[list[int]]) -> list[int]:\n    pass",
+      "solution": "def flatten_once(items: list[list[int]]) -> list[int]:\n    return [x for group in items for x in group]",
+      "hints": [
+        "Два for в list comprehension",
+        "Сначала group, потом x",
+        "Если вход пустой, результат тоже пустой"
+      ],
+      "qa_context": "База для работы с batched API-ответами."
+    },
+    {
+      "id": "c061",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "medium",
+      "description": "Раздели список на группы по разделителю sep. Разделитель в результат не включай.",
+      "starter_code": "def split_by_separator(items: list[int], sep: int) -> list[list[int]]:\n    # [1,0,2,3,0,4] sep=0 -> [[1],[2,3],[4]]\n    pass",
+      "solution": "def split_by_separator(items: list[int], sep: int) -> list[list[int]]:\n    result: list[list[int]] = [[]]\n    for value in items:\n        if value == sep:\n            if result[-1]:\n                result.append([])\n        else:\n            result[-1].append(value)\n    return [chunk for chunk in result if chunk]",
+      "hints": [
+        "Держи текущую группу",
+        "При sep закрывай текущую группу",
+        "Удали пустые группы в конце"
+      ],
+      "qa_context": "Тренирует stateful-итерацию по массиву."
+    },
+    {
+      "id": "c062",
+      "topic": "algorithms",
+      "priority": 2,
+      "difficulty": "medium",
+      "description": "Найди индексы пары чисел с суммой target. Если пары нет, верни None.",
+      "starter_code": "def two_sum_indices(nums: list[int], target: int) -> list[int] | None:\n    pass",
+      "solution": "def two_sum_indices(nums: list[int], target: int) -> list[int] | None:\n    seen: dict[int, int] = {}\n    for idx, value in enumerate(nums):\n        need = target - value\n        if need in seen:\n            return [seen[need], idx]\n        seen[value] = idx\n    return None",
+      "hints": [
+        "Используй словарь значение->индекс",
+        "Для каждого value ищи target-value",
+        "Если не найдено, верни None"
+      ],
+      "qa_context": "Классическая live-coding задача уровня собеседования."
+    },
+    {
+      "id": "c063",
+      "topic": "strings",
+      "priority": 1,
+      "difficulty": "easy",
+      "description": "Проверь, является ли строка палиндромом, игнорируя регистр.",
+      "starter_code": "def is_palindrome(s: str) -> bool:\n    pass",
+      "solution": "def is_palindrome(s: str) -> bool:\n    normalized = s.lower()\n    return normalized == normalized[::-1]",
+      "hints": [
+        "Приведи строку к lower()",
+        "Сравни со строкой в обратном порядке",
+        "Реверс строки через [::-1]"
+      ],
+      "qa_context": "Задача на срезы и нормализацию строк."
+    },
+    {
+      "id": "c064",
+      "topic": "strings",
+      "priority": 1,
+      "difficulty": "easy",
+      "description": "Разверни порядок слов в строке: 'a b c' -> 'c b a'.",
+      "starter_code": "def reverse_words(sentence: str) -> str:\n    pass",
+      "solution": "def reverse_words(sentence: str) -> str:\n    parts = sentence.split()\n    return ' '.join(parts[::-1])",
+      "hints": [
+        "Сначала split() по словам",
+        "Реверсни список слов",
+        "Склей обратно через join"
+      ],
+      "qa_context": "Комбинация строковых методов и срезов."
+    },
+    {
+      "id": "c065",
+      "topic": "dict",
+      "priority": 1,
+      "difficulty": "medium",
+      "description": "Сгруппируй слова по первой букве в словарь.",
+      "starter_code": "def group_by_first_letter(words: list[str]) -> dict[str, list[str]]:\n    pass",
+      "solution": "def group_by_first_letter(words: list[str]) -> dict[str, list[str]]:\n    result: dict[str, list[str]] = {}\n    for word in words:\n        if not word:\n            continue\n        key = word[0].lower()\n        result.setdefault(key, []).append(word)\n    return result",
+      "hints": [
+        "Игнорируй пустые строки",
+        "Ключ = первая буква в нижнем регистре",
+        "setdefault удобно для группировки"
+      ],
+      "qa_context": "Типовая агрегация строковых данных в отчетах."
+    },
+    {
+      "id": "c066",
+      "topic": "list",
+      "priority": 1,
+      "difficulty": "medium",
+      "description": "Переставь все четные числа в начало, нечетные в конец, сохраняя порядок внутри групп.",
+      "starter_code": "def stable_even_odd(nums: list[int]) -> list[int]:\n    pass",
+      "solution": "def stable_even_odd(nums: list[int]) -> list[int]:\n    evens = [x for x in nums if x % 2 == 0]\n    odds = [x for x in nums if x % 2 != 0]\n    return evens + odds",
+      "hints": [
+        "Собери отдельные списки для четных и нечетных",
+        "Сохрани исходный порядок в каждой группе",
+        "Верни конкатенацию evens + odds"
+      ],
+      "qa_context": "Задача на стабильную фильтрацию данных."
+    },
+    {
+      "id": "c067",
+      "topic": "algorithms",
+      "priority": 2,
+      "difficulty": "medium",
+      "description": "Найди максимальную сумму непрерывного подмассива (Kadane).",
+      "starter_code": "def max_subarray_sum(nums: list[int]) -> int:\n    # Предполагаем что nums не пустой\n    pass",
+      "solution": "def max_subarray_sum(nums: list[int]) -> int:\n    current = best = nums[0]\n    for value in nums[1:]:\n        current = max(value, current + value)\n        best = max(best, current)\n    return best",
+      "hints": [
+        "Текущее окно: либо начинаем заново, либо расширяем",
+        "Держи best как максимум среди current",
+        "Проход по массиву один раз (O(n))"
+      ],
+      "qa_context": "Популярная middle-задача на массивы и оптимизацию."
+    },
+    {
+      "id": "c068",
+      "topic": "strings",
+      "priority": 2,
+      "difficulty": "medium",
+      "description": "Найди общий префикс для списка строк.",
+      "starter_code": "def longest_common_prefix(words: list[str]) -> str:\n    pass",
+      "solution": "def longest_common_prefix(words: list[str]) -> str:\n    if not words:\n        return ''\n    prefix = words[0]\n    for word in words[1:]:\n        while not word.startswith(prefix):\n            prefix = prefix[:-1]\n            if not prefix:\n                return ''\n    return prefix",
+      "hints": [
+        "Начни с первого слова как prefix",
+        "Сокращай prefix пока текущее слово не startswith(prefix)",
+        "Если prefix стал пустым — ответа нет"
+      ],
+      "qa_context": "Комбинирует строки, циклы и срезы — частый формат live coding."
     }
   ],
   "quiz": [

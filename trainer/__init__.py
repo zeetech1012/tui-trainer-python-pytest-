@@ -1,4 +1,1 @@
-from trainer.main import main
-
-if __name__ == "__main__":
-    main()
+"""Core domain package used by web application."""

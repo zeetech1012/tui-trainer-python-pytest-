@@ -14,7 +14,7 @@ from trainer.coding_tests import run_coding_tests
 from trainer.course_service import CourseService
 from trainer.domain import compute_skill_metrics
 from trainer.topics import SKILL_MATRIX_TOPICS, TOPIC_LABELS
-from trainer.wiki_index import ALL_ARTICLES, load_wiki_article
+from trainer.wiki_index import ALL_ARTICLES, WIKI_STRUCTURE, load_wiki_article
 
 BASE_DIR = Path(__file__).parent
 STATIC_DIR = BASE_DIR / "static"
@@ -31,47 +31,27 @@ app.mount("/assets", StaticFiles(directory=STATIC_DIR), name="assets")
 
 course_service = CourseService()
 
-METANIT_PYTHON_TREE: list[dict[str, object]] = [
-    {
-        "id": "chapter_basics",
-        "title": "Глава 2. Основы Python",
-        "items": [
-            {"id": "integers", "title": "Целые числа и арифметика", "topic": "list"},
-            {"id": "conditions", "title": "Условные выражения и if", "topic": "errors"},
-            {"id": "loops", "title": "Циклы for/while", "topic": "functions"},
-            {"id": "functions", "title": "Функции и параметры", "topic": "functions"},
-            {"id": "closures", "title": "Замыкания и области видимости", "topic": "scope"},
-            {"id": "decorators", "title": "Декораторы", "topic": "decorators"},
-        ],
-    },
-    {
-        "id": "chapter_collections",
-        "title": "Глава 5. Списки, кортежи, словари",
-        "items": [
-            {"id": "lists", "title": "Списки", "topic": "list"},
-            {"id": "dicts", "title": "Словари", "topic": "dict"},
-            {"id": "sets", "title": "Множества", "topic": "set"},
-            {"id": "comprehensions", "title": "List/Dict/Set comprehensions", "topic": "comprehensions"},
-        ],
-    },
-    {
-        "id": "chapter_oop",
-        "title": "Глава 3. ООП",
-        "items": [
-            {"id": "classes", "title": "Классы и объекты", "topic": "oop"},
-            {"id": "inheritance", "title": "Наследование", "topic": "oop"},
-            {"id": "magic_methods", "title": "Магические методы", "topic": "oop"},
-        ],
-    },
-    {
-        "id": "chapter_errors",
-        "title": "Глава 4. Ошибки и исключения",
-        "items": [
-            {"id": "try_except", "title": "try/except/finally", "topic": "errors"},
-            {"id": "custom_errors", "title": "Собственные исключения", "topic": "errors"},
-        ],
-    },
-]
+def build_learning_tree() -> list[dict[str, object]]:
+    """Single source of truth for left navigation tree based on wiki index."""
+    chapters: list[dict[str, object]] = []
+    for section_id, section_title, _icon, articles in WIKI_STRUCTURE:
+        items = [
+            {
+                "id": article_id,
+                "title": article_title,
+                "topic": topic,
+                "filepath": filepath,
+            }
+            for article_id, filepath, article_title, topic in articles
+        ]
+        chapters.append(
+            {
+                "id": section_id,
+                "title": section_title,
+                "items": items,
+            }
+        )
+    return chapters
 
 
 class ProgressMarkRequest(BaseModel):
@@ -153,7 +133,7 @@ def get_wiki_article(filepath: str) -> dict[str, str]:
 
 @app.get("/api/fundamentals/tree")
 def fundamentals_tree() -> dict[str, object]:
-    return {"chapters": METANIT_PYTHON_TREE}
+    return {"chapters": build_learning_tree()}
 
 
 @app.post("/api/fundamentals/topic")

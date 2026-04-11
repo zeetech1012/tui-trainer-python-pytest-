@@ -94,5 +94,437 @@
         "expected": false
       }
     ]
+  },
+  "c041": {
+    "entrypoint": "tail",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "returns_last_n_items",
+        "args": [[1, 2, 3, 4], 2],
+        "expected": [3, 4]
+      },
+      {
+        "name": "returns_empty_for_non_positive_n",
+        "args": [[1, 2, 3], 0],
+        "expected": []
+      }
+    ]
+  },
+  "c042": {
+    "entrypoint": "rotate_right",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "rotates_right_once",
+        "args": [[1, 2, 3, 4], 1],
+        "expected": [4, 1, 2, 3]
+      },
+      {
+        "name": "handles_large_k",
+        "args": [[1, 2, 3], 5],
+        "expected": [2, 3, 1]
+      }
+    ]
+  },
+  "c043": {
+    "entrypoint": "chunk_list",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "creates_chunks",
+        "args": [[1, 2, 3, 4, 5], 2],
+        "expected": [[1, 2], [3, 4], [5]]
+      },
+      {
+        "name": "single_chunk_when_size_big",
+        "args": [[1, 2], 10],
+        "expected": [[1, 2]]
+      }
+    ]
+  },
+  "c044": {
+    "entrypoint": "invert_dict_grouped",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "groups_duplicate_values",
+        "args": [{"a": "x", "b": "x", "c": "y"}],
+        "expected": {"x": ["a", "b"], "y": ["c"]}
+      },
+      {
+        "name": "handles_empty_dict",
+        "args": [{}],
+        "expected": {}
+      }
+    ]
+  },
+  "c045": {
+    "entrypoint": "merge_sum",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "sums_matching_keys",
+        "args": [{"x": 1, "y": 2}, {"y": 3, "z": 4}],
+        "expected": {"x": 1, "y": 5, "z": 4}
+      },
+      {
+        "name": "handles_empty_second_dict",
+        "args": [{"a": 1}, {}],
+        "expected": {"a": 1}
+      }
+    ]
+  },
+  "c047": {
+    "entrypoint": "find_all_indices",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "finds_all_positions",
+        "args": [[1, 2, 1, 3], 1],
+        "expected": [0, 2]
+      },
+      {
+        "name": "returns_empty_if_absent",
+        "args": [[1, 2, 3], 9],
+        "expected": []
+      }
+    ]
+  },
+  "c048": {
+    "entrypoint": "move_zeroes",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "moves_zeroes_to_end",
+        "args": [[0, 1, 0, 3, 12]],
+        "expected": [1, 3, 12, 0, 0]
+      },
+      {
+        "name": "all_zeroes_stay_zeroes",
+        "args": [[0, 0, 0]],
+        "expected": [0, 0, 0]
+      }
+    ]
+  },
+  "c049": {
+    "entrypoint": "take_every_second",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "takes_every_second",
+        "args": [[1, 2, 3, 4, 5]],
+        "expected": [1, 3, 5]
+      },
+      {
+        "name": "handles_empty",
+        "args": [[]],
+        "expected": []
+      }
+    ]
+  },
+  "c050": {
+    "entrypoint": "reverse_slice",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "reverses_order",
+        "args": [[1, 2, 3]],
+        "expected": [3, 2, 1]
+      },
+      {
+        "name": "single_item_same",
+        "args": [[7]],
+        "expected": [7]
+      }
+    ]
+  },
+  "c051": {
+    "entrypoint": "pairwise_sum",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "pairwise_sum_regular",
+        "args": [[1, 2, 3, 4]],
+        "expected": [3, 5, 7]
+      },
+      {
+        "name": "too_short_returns_empty",
+        "args": [[42]],
+        "expected": []
+      }
+    ]
+  },
+  "c052": {
+    "entrypoint": "sliding_window_sum",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "window_sums",
+        "args": [[1, 2, 3, 4], 2],
+        "expected": [3, 5, 7]
+      },
+      {
+        "name": "window_bigger_than_list",
+        "args": [[1, 2], 3],
+        "expected": []
+      }
+    ]
+  },
+  "c053": {
+    "entrypoint": "merge_sorted",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "merge_two_sorted_lists",
+        "args": [[1, 3, 5], [2, 4, 6]],
+        "expected": [1, 2, 3, 4, 5, 6]
+      },
+      {
+        "name": "handles_empty_side",
+        "args": [[], [1, 2]],
+        "expected": [1, 2]
+      }
+    ]
+  },
+  "c054": {
+    "entrypoint": "dedup_case_insensitive",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "dedup_case_insensitive",
+        "args": [["A", "a", "B", "b", "C"]],
+        "expected": ["A", "B", "C"]
+      },
+      {
+        "name": "keeps_first_original_form",
+        "args": [["python", "PYTHON", "PyThOn"]],
+        "expected": ["python"]
+      }
+    ]
+  },
+  "c055": {
+    "entrypoint": "run_length_encode",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "encodes_runs",
+        "args": [[1, 1, 2, 2, 2, 3]],
+        "expected": [[1, 2], [2, 3], [3, 1]]
+      },
+      {
+        "name": "empty_returns_empty",
+        "args": [[]],
+        "expected": []
+      }
+    ]
+  },
+  "c056": {
+    "entrypoint": "word_frequency",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "counts_words",
+        "args": [["a", "b", "a"]],
+        "expected": {"a": 2, "b": 1}
+      },
+      {
+        "name": "empty_input",
+        "args": [[]],
+        "expected": {}
+      }
+    ]
+  },
+  "c057": {
+    "entrypoint": "max_key",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "returns_key_with_max_value",
+        "args": [{"x": 1, "y": 5, "z": 3}],
+        "expected": "y"
+      },
+      {
+        "name": "empty_returns_none",
+        "args": [{}],
+        "expected": null
+      }
+    ]
+  },
+  "c058": {
+    "entrypoint": "sum_pairs",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "sums_each_pair",
+        "args": [[[1, 2], [3, 4]]],
+        "expected": [3, 7]
+      },
+      {
+        "name": "empty_returns_empty",
+        "args": [[]],
+        "expected": []
+      }
+    ]
+  },
+  "c059": {
+    "entrypoint": "transpose",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "transposes_matrix",
+        "args": [[[1, 2, 3], [4, 5, 6]]],
+        "expected": [[1, 4], [2, 5], [3, 6]]
+      },
+      {
+        "name": "empty_matrix",
+        "args": [[]],
+        "expected": []
+      }
+    ]
+  },
+  "c060": {
+    "entrypoint": "flatten_once",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "flattens_one_level",
+        "args": [[[1, 2], [3], [4, 5]]],
+        "expected": [1, 2, 3, 4, 5]
+      },
+      {
+        "name": "empty_nested",
+        "args": [[]],
+        "expected": []
+      }
+    ]
+  },
+  "c061": {
+    "entrypoint": "split_by_separator",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "splits_by_sep",
+        "args": [[1, 0, 2, 3, 0, 4], 0],
+        "expected": [[1], [2, 3], [4]]
+      },
+      {
+        "name": "no_separator_single_chunk",
+        "args": [[1, 2, 3], 0],
+        "expected": [[1, 2, 3]]
+      }
+    ]
+  },
+  "c062": {
+    "entrypoint": "two_sum_indices",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "finds_pair_indices",
+        "args": [[2, 7, 11, 15], 9],
+        "expected": [0, 1]
+      },
+      {
+        "name": "returns_none_if_absent",
+        "args": [[1, 2, 3], 100],
+        "expected": null
+      }
+    ]
+  },
+  "c063": {
+    "entrypoint": "is_palindrome",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "case_insensitive_true",
+        "args": ["Level"],
+        "expected": true
+      },
+      {
+        "name": "non_palindrome_false",
+        "args": ["python"],
+        "expected": false
+      }
+    ]
+  },
+  "c064": {
+    "entrypoint": "reverse_words",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "reverses_words_order",
+        "args": ["a b c"],
+        "expected": "c b a"
+      },
+      {
+        "name": "single_word_same",
+        "args": ["hello"],
+        "expected": "hello"
+      }
+    ]
+  },
+  "c065": {
+    "entrypoint": "group_by_first_letter",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "groups_by_first_letter",
+        "args": [["apple", "banana", "avocado"]],
+        "expected": {"a": ["apple", "avocado"], "b": ["banana"]}
+      },
+      {
+        "name": "ignores_empty_strings",
+        "args": [["", "cat"]],
+        "expected": {"c": ["cat"]}
+      }
+    ]
+  },
+  "c066": {
+    "entrypoint": "stable_even_odd",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "evens_then_odds",
+        "args": [[3, 2, 4, 1, 6]],
+        "expected": [2, 4, 6, 3, 1]
+      },
+      {
+        "name": "all_odds_stay_ordered",
+        "args": [[5, 3, 1]],
+        "expected": [5, 3, 1]
+      }
+    ]
+  },
+  "c067": {
+    "entrypoint": "max_subarray_sum",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "kadane_example",
+        "args": [[-2, 1, -3, 4, -1, 2, 1, -5, 4]],
+        "expected": 6
+      },
+      {
+        "name": "all_negative",
+        "args": [[-8, -3, -6]],
+        "expected": -3
+      }
+    ]
+  },
+  "c068": {
+    "entrypoint": "longest_common_prefix",
+    "timeout_sec": 3,
+    "tests": [
+      {
+        "name": "common_prefix_exists",
+        "args": [["flower", "flow", "flight"]],
+        "expected": "fl"
+      },
+      {
+        "name": "no_common_prefix",
+        "args": [["dog", "racecar", "car"]],
+        "expected": ""
+      }
+    ]
   }
 }
