@@ -15,6 +15,7 @@ WIKI_STRUCTURE: list[tuple[str, str, str, list[tuple[str, str, str, str]]]] = [
             ("functions", "01_basics/functions.md", "Функции", "functions"),
             ("strings", "01_basics/strings.md", "Строки", "strings"),
             ("control_flow", "01_basics/control_flow.md", "Управление потоком", "errors"),
+            ("error_handling", "01_basics/error_handling.md", "Обработка ошибок и исключений", "errors"),
         ],
     ),
     (

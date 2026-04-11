@@ -1,4 +1,3 @@
 #!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")"
-python3 -m web
+# Алиас для обратной совместимости
+exec "$(dirname "$0")/run.sh" "$@"

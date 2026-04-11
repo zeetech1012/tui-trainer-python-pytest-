@@ -34,7 +34,7 @@ course_service = CourseService()
 def build_learning_tree() -> list[dict[str, object]]:
     """Single source of truth for left navigation tree based on wiki index."""
     chapters: list[dict[str, object]] = []
-    for section_id, section_title, _icon, articles in WIKI_STRUCTURE:
+    for section_id, section_title, icon, articles in WIKI_STRUCTURE:
         items = [
             {
                 "id": article_id,
@@ -48,6 +48,7 @@ def build_learning_tree() -> list[dict[str, object]]:
             {
                 "id": section_id,
                 "title": section_title,
+                "icon": icon,
                 "items": items,
             }
         )

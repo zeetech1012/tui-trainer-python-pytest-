@@ -10,6 +10,10 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css"
+    />
     <link rel="stylesheet" href="/assets/styles.css" />
   </head>
   <body>
@@ -17,6 +21,10 @@
       <aside class="sidebar">
         <div class="sidebar-header">
           <h1>Python-тренажёр</h1>
+          <div class="xp-row">
+            <span id="xp-display" class="xp-badge">⚡ 0 XP</span>
+            <span id="streak-display" class="streak-badge">🔥 0</span>
+          </div>
           <p id="progress-label">0 / 0 шагов пройдено</p>
           <div class="progress-track">
             <div id="progress-fill"></div>
@@ -46,13 +54,18 @@
           </div>
           <div id="step-content" class="step-content"></div>
           <div class="bottom-nav">
-            <button id="action-check" class="primary-btn">Проверить себя</button>
-            <button id="action-next-topic" class="primary-btn">К следующей теме</button>
+            <button id="action-check" class="primary-btn">✅ Прочитал, к практике →</button>
+            <button id="action-next-topic" class="primary-btn">К следующей теме →</button>
           </div>
         </section>
       </section>
     </main>
 
+    <div id="xp-toast" class="xp-toast" aria-live="polite"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/core.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/python.min.js"></script>
     <script src="/assets/app.js"></script>
   </body>
 </html>
