@@ -30,6 +30,15 @@
             <div id="progress-fill"></div>
           </div>
         </div>
+        <div class="sidebar-search">
+          <input
+            id="topic-search"
+            type="search"
+            placeholder="🔍 Поиск темы..."
+            autocomplete="off"
+            aria-label="Поиск темы"
+          />
+        </div>
         <div class="sidebar-scroll" id="course-tree"></div>
       </aside>
 
@@ -62,6 +71,10 @@
     </main>
 
     <div id="xp-toast" class="xp-toast" aria-live="polite"></div>
+    <div id="keyboard-hint" class="keyboard-hint">
+      j / → следующая тема &nbsp;·&nbsp; k / ← предыдущая &nbsp;·&nbsp;
+      1/2/3 — шаг &nbsp;·&nbsp; Enter — ответить &nbsp;·&nbsp; / — поиск
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>

@@ -26,6 +26,8 @@ const LEVELS = [
 
 // ─── State ────────────────────────────────────────────────────────────────────
 let monacoEditor = null;
+let monacoScriptLoading = false;
+let monacoScriptLoaded = false;
 
 const state = {
   sections: [],
@@ -35,6 +37,7 @@ const state = {
   currentLessonIndex: 0,
   currentStepIndex: 0,
   completedSteps: {},
+  quizHistory: {},      // { lessonId: { questionId: correct|wrong } }
   globalSummary: null,
   theme: "auto",
   xp: 0,
@@ -44,6 +47,7 @@ const state = {
 // ─── LocalStorage ─────────────────────────────────────────────────────────────
 function saveState() {
   localStorage.setItem("completedSteps", JSON.stringify(state.completedSteps));
+  localStorage.setItem("quizHistory", JSON.stringify(state.quizHistory));
   localStorage.setItem("theme", state.theme);
   localStorage.setItem("xp", String(state.xp));
   localStorage.setItem("streak", String(state.streak));
@@ -56,6 +60,12 @@ function loadState() {
     if (saved) state.completedSteps = JSON.parse(saved);
   } catch (_) {
     state.completedSteps = {};
+  }
+  try {
+    const savedHistory = localStorage.getItem("quizHistory");
+    if (savedHistory) state.quizHistory = JSON.parse(savedHistory);
+  } catch (_) {
+    state.quizHistory = {};
   }
   state.theme = localStorage.getItem("theme") || "auto";
   state.xp = parseInt(localStorage.getItem("xp") || "0", 10);
@@ -111,7 +121,7 @@ function addXp(amount, label = "") {
   const newLevel = getLevel(state.xp);
   showXpToast(`+${amount} XP ${label}`);
   if (newLevel.name !== prevLevel.name) {
-    setTimeout(() => showXpToast(`${newLevel.emoji} Уровень: ${newLevel.name}!`), 2400);
+    setTimeout(() => showXpToast(`${newLevel.emoji} Уровень: ${newLevel.name}!`), 4200);
   }
   updateXpDisplay();
   saveState();
@@ -122,7 +132,7 @@ function showXpToast(message) {
   toast.textContent = message;
   toast.classList.add("visible");
   clearTimeout(toast._hideTimer);
-  toast._hideTimer = setTimeout(() => toast.classList.remove("visible"), 2200);
+  toast._hideTimer = setTimeout(() => toast.classList.remove("visible"), 4000);
 }
 
 function updateXpDisplay() {
@@ -139,6 +149,18 @@ function updateXpDisplay() {
 // ─── Monaco Editor ────────────────────────────────────────────────────────────
 async function ensureMonaco() {
   if (window.monaco) return window.monaco;
+  if (monacoScriptLoaded) return window.monaco;
+  if (monacoScriptLoading) {
+    // Wait until loaded
+    return new Promise((resolve, reject) => {
+      const interval = setInterval(() => {
+        if (window.monaco) { clearInterval(interval); resolve(window.monaco); }
+        if (!monacoScriptLoading) { clearInterval(interval); reject(new Error("Monaco не загрузился")); }
+      }, 100);
+      setTimeout(() => { clearInterval(interval); reject(new Error("Monaco timeout")); }, 15000);
+    });
+  }
+  monacoScriptLoading = true;
   return new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src =
@@ -147,16 +169,23 @@ async function ensureMonaco() {
       window.require.config({
         paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs" },
       });
-      window.require(["vs/editor/editor.main"], () => resolve(window.monaco));
+      window.require(["vs/editor/editor.main"], () => {
+        monacoScriptLoading = false;
+        monacoScriptLoaded = true;
+        resolve(window.monaco);
+      });
     };
-    script.onerror = () => reject(new Error("Monaco не загрузился"));
+    script.onerror = () => {
+      monacoScriptLoading = false;
+      reject(new Error("Monaco не загрузился"));
+    };
     document.head.appendChild(script);
   });
 }
 
 function disposeMonaco() {
   if (monacoEditor) {
-    monacoEditor.dispose();
+    try { monacoEditor.dispose(); } catch (_) {}
     monacoEditor = null;
   }
 }
@@ -223,6 +252,27 @@ function getSectionProgress(section) {
   return { done, total };
 }
 
+// ─── Spaced repetition: pick quiz question ────────────────────────────────────
+function pickQuizQuestion(quizList, lessonId) {
+  if (!quizList.length) return null;
+  const history = state.quizHistory[lessonId] || {};
+
+  // Separate: unseen, seen-wrong, seen-correct
+  const unseen = quizList.filter((q) => !(q.id in history));
+  const wrong = quizList.filter((q) => history[q.id] === "wrong");
+  const correct = quizList.filter((q) => history[q.id] === "correct");
+
+  // Priority: unseen > wrong > correct
+  const pool = unseen.length ? unseen : wrong.length ? wrong : correct;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function recordQuizAnswer(lessonId, questionId, isCorrect) {
+  if (!state.quizHistory[lessonId]) state.quizHistory[lessonId] = {};
+  state.quizHistory[lessonId][questionId] = isCorrect ? "correct" : "wrong";
+  saveState();
+}
+
 // ─── Data loading ─────────────────────────────────────────────────────────────
 async function loadTopicPayload(topic) {
   if (!state.topicCache[topic]) {
@@ -270,6 +320,7 @@ function renderSidebar() {
       const btn = document.createElement("button");
       btn.className = `lesson-btn${active ? " active" : ""}${isDone ? " done" : ""}`;
       btn.type = "button";
+      btn.dataset.title = item.title.toLowerCase();
       btn.innerHTML = `
         <span class="lesson-main"><span>${item.title}</span></span>
         <span class="lesson-status ${isDone ? "done" : "todo"}">${isDone ? "✔" : "○"}</span>
@@ -290,6 +341,29 @@ function renderSidebar() {
     });
     container.appendChild(block);
   });
+
+  // Re-apply current search filter after re-render
+  applySearch(document.querySelector("#topic-search")?.value || "");
+}
+
+// ─── Sidebar search ───────────────────────────────────────────────────────────
+function applySearch(query) {
+  const q = query.trim().toLowerCase();
+  document.querySelectorAll(".tree-group").forEach((group) => {
+    let anyVisible = false;
+    group.querySelectorAll(".lesson-btn").forEach((btn) => {
+      const match = !q || btn.dataset.title.includes(q);
+      btn.classList.toggle("hidden", !match);
+      if (match) anyVisible = true;
+    });
+    group.classList.toggle("all-hidden", !anyVisible);
+  });
+}
+
+function setupSearch() {
+  const input = document.querySelector("#topic-search");
+  if (!input) return;
+  input.addEventListener("input", (e) => applySearch(e.target.value));
 }
 
 // ─── Topbar ───────────────────────────────────────────────────────────────────
@@ -502,6 +576,7 @@ async function renderTask(lesson, payload) {
     fallback.className = "code-editor";
     fallback.value = task.starter_code;
     fallback.spellcheck = false;
+    fallback.style.cssText = "width:100%;min-height:220px;font-family:monospace;font-size:13px;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--code-bg);color:#e2e8f0;resize:vertical;";
     const container = document.querySelector("#monaco-container");
     if (container) container.replaceWith(fallback);
     editorValue = () => fallback.value;
@@ -546,7 +621,7 @@ async function renderTask(lesson, payload) {
         renderTopbar();
       } else {
         result.className = "result-box error";
-        result.textContent = `❌ Тест не прошёл:\n${response.message}`;
+        result.innerHTML = formatTestError(response);
       }
     } catch (err) {
       result.className = "result-box error";
@@ -557,12 +632,21 @@ async function renderTask(lesson, payload) {
   };
 }
 
+function formatTestError(response) {
+  const lines = [`❌ ${response.message}`];
+  if (response.failed_tests && response.failed_tests.length) {
+    lines.push(`\nПровальные тесты: ${response.failed_tests.slice(0, 5).join(", ")}`);
+  }
+  if (response.passed > 0) {
+    lines.push(`\nПрошло: ${response.passed}/${response.total}`);
+  }
+  return lines.join("").replace(/\n/g, "<br>");
+}
+
 // ─── Quiz step ────────────────────────────────────────────────────────────────
 function renderQuiz(lesson, payload) {
   const quizList = payload.quiz || [];
-  const quiz = quizList.length
-    ? quizList[Math.floor(Math.random() * quizList.length)]
-    : null;
+  const quiz = pickQuizQuestion(quizList, lesson.id);
 
   setText("#step-title", `${lesson.title}: проверка знаний`);
   setText("#step-subtitle", "Выбери правильный ответ и нажми «Проверить».");
@@ -572,6 +656,10 @@ function renderQuiz(lesson, payload) {
     content.innerHTML = '<div class="quiz-panel">Для этой темы пока нет квиза.</div>';
     return;
   }
+
+  const streakWarn = state.streak >= 3
+    ? `<div class="streak-warn">🔥 Серия ${state.streak}! Не ошибись — серия сбросится.</div>`
+    : "";
 
   const options = quiz.options
     .map(
@@ -585,6 +673,7 @@ function renderQuiz(lesson, payload) {
 
   content.innerHTML = `
     <div class="quiz-panel">
+      ${streakWarn}
       <span class="quiz-difficulty difficulty-${quiz.difficulty || "medium"}">${quiz.difficulty || "medium"}</span>
       <h3 class="quiz-question">${quiz.question}</h3>
       <div class="quiz-options">${options}</div>
@@ -593,13 +682,19 @@ function renderQuiz(lesson, payload) {
     </div>
   `;
 
-  document.querySelector("#quiz-submit").onclick = async () => {
+  const submitBtn = document.querySelector("#quiz-submit");
+  let submitted = false;
+
+  submitBtn.onclick = async () => {
+    if (submitted) return;
     const selected = document.querySelector('input[name="quiz-answer"]:checked');
-    const btn = document.querySelector("#quiz-submit");
     if (!selected) {
       setText("#quiz-result", "⚠️ Нужно выбрать вариант.");
       return;
     }
+
+    submitted = true;
+    submitBtn.disabled = true;
 
     const selectedIdx = Number(selected.value);
     const isCorrect = selectedIdx === quiz.correct;
@@ -611,12 +706,12 @@ function renderQuiz(lesson, payload) {
       else if (idx === selectedIdx && !isCorrect) item.classList.add("wrong");
     });
 
-    btn.disabled = true;
-
     const qaContext = quiz.qa_context
       ? `<div class="qa-context"><strong>💡 Контекст QA:</strong> ${quiz.qa_context}</div>`
       : "";
     const result = document.querySelector("#quiz-result");
+
+    recordQuizAnswer(lesson.id, quiz.id, isCorrect);
 
     if (isCorrect) {
       state.streak += 1;
@@ -641,7 +736,8 @@ function renderQuiz(lesson, payload) {
       state.streak = 0;
       result.className = "result-box error";
       result.innerHTML = `❌ Неверно. Правильный ответ: <strong>${quiz.options[quiz.correct]}</strong>${qaContext}`;
-      btn.disabled = false;
+      submitBtn.disabled = false;
+      submitted = false;
       saveState();
     }
   };
@@ -728,6 +824,82 @@ function setupHeaderControls() {
   };
 }
 
+// ─── Keyboard shortcuts ───────────────────────────────────────────────────────
+function setupKeyboardShortcuts() {
+  const hint = document.getElementById("keyboard-hint");
+
+  document.addEventListener("keydown", async (e) => {
+    // Skip if focus is in input/textarea/editor
+    const tag = document.activeElement?.tagName;
+    const inEditor = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    const inMonaco = document.activeElement?.closest(".monaco-editor");
+    if (inEditor || inMonaco) return;
+
+    switch (e.key) {
+      case "j":
+      case "ArrowRight":
+        if (state.currentLessonIndex < state.lessons.length - 1) {
+          e.preventDefault();
+          disposeMonaco();
+          state.currentLessonIndex += 1;
+          state.currentStepIndex = 0;
+          saveState();
+          await renderCurrentStep();
+        }
+        break;
+      case "k":
+      case "ArrowLeft":
+        if (state.currentLessonIndex > 0) {
+          e.preventDefault();
+          disposeMonaco();
+          state.currentLessonIndex -= 1;
+          state.currentStepIndex = 0;
+          saveState();
+          await renderCurrentStep();
+        }
+        break;
+      case "1":
+        e.preventDefault();
+        disposeMonaco();
+        state.currentStepIndex = 0;
+        await renderCurrentStep();
+        break;
+      case "2":
+        e.preventDefault();
+        disposeMonaco();
+        state.currentStepIndex = 1;
+        await renderCurrentStep();
+        break;
+      case "3":
+        e.preventDefault();
+        disposeMonaco();
+        state.currentStepIndex = 2;
+        await renderCurrentStep();
+        break;
+      case "Enter": {
+        const quizBtn = document.querySelector("#quiz-submit:not([disabled])");
+        if (quizBtn) { e.preventDefault(); quizBtn.click(); }
+        break;
+      }
+      case "/": {
+        e.preventDefault();
+        const searchInput = document.querySelector("#topic-search");
+        if (searchInput) searchInput.focus();
+        break;
+      }
+      case "?":
+        if (hint) {
+          hint.classList.toggle("visible");
+          clearTimeout(hint._timer);
+          if (hint.classList.contains("visible")) {
+            hint._timer = setTimeout(() => hint.classList.remove("visible"), 5000);
+          }
+        }
+        break;
+    }
+  });
+}
+
 // ─── Bootstrap ────────────────────────────────────────────────────────────────
 async function bootstrap() {
   loadState();
@@ -746,6 +918,8 @@ async function bootstrap() {
   }
 
   setupHeaderControls();
+  setupSearch();
+  setupKeyboardShortcuts();
   await renderCurrentStep();
 }
 

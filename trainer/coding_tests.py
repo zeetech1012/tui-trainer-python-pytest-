@@ -132,11 +132,10 @@ def run_coding_tests(task_id: str, user_code: str) -> CodingRunResult:
     failed_tests = _extract_failed_tests(output)
     duration_ms = int((time.perf_counter() - started_at) * 1000)
     status = "passed" if completed.returncode == 0 else "failed"
-    message = (
-        "Все тесты пройдены."
-        if status == "passed"
-        else "Часть тестов не прошла. Проверь edge-кейсы и сигнатуру функции."
-    )
+    if status == "passed":
+        message = "Все тесты пройдены."
+    else:
+        message = _build_failure_message(output, failed_tests, suite.entrypoint)
     return CodingRunResult(
         status=status,
         passed=passed,
@@ -147,6 +146,52 @@ def run_coding_tests(task_id: str, user_code: str) -> CodingRunResult:
         duration_ms=duration_ms,
         message=message,
     )
+
+
+def _build_failure_message(output: str, failed_tests: list[str], entrypoint: str) -> str:
+    lines = []
+
+    # Check for import / syntax errors
+    if "SyntaxError" in output:
+        m = re.search(r"SyntaxError:\s*(.+)", output)
+        hint = m.group(1).strip() if m else "синтаксическая ошибка"
+        return f"Синтаксическая ошибка: {hint}"
+
+    if "ImportError" in output or "ModuleNotFoundError" in output:
+        return "Ошибка импорта: убедись, что используешь только стандартные модули Python."
+
+    if "AttributeError" in output and entrypoint in output:
+        return (
+            f"Функция '{entrypoint}' не найдена. "
+            "Проверь название функции — оно должно совпадать с условием задачи."
+        )
+
+    if "NameError" in output:
+        m = re.search(r"NameError:\s*name '(.+?)' is not defined", output)
+        name = m.group(1) if m else "?"
+        return f"NameError: переменная или функция '{name}' не определена."
+
+    if "TypeError" in output:
+        m = re.search(r"TypeError:\s*(.+)", output)
+        hint = m.group(1).strip() if m else "неверный тип аргумента"
+        return f"TypeError: {hint}"
+
+    if failed_tests:
+        sample = failed_tests[:3]
+        lines.append(f"Не прошли тесты: {', '.join(sample)}.")
+
+        # Look for AssertionError details
+        assert_matches = re.findall(
+            r"AssertionError:\s*assert (.+?) ==\s*(.+?)(?:\n|$)", output
+        )
+        if assert_matches:
+            got, expected = assert_matches[0]
+            lines.append(f"Получено: {got.strip()}, ожидалось: {expected.strip()}.")
+        else:
+            lines.append("Проверь edge-кейсы и сигнатуру функции.")
+        return " ".join(lines)
+
+    return "Часть тестов не прошла. Проверь edge-кейсы и сигнатуру функции."
 
 
 def _extract_failed_tests(output: str) -> list[str]:

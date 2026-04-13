@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+import time
+from collections import defaultdict
 from dataclasses import asdict
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from trainer.coding_tests import run_coding_tests
 from trainer.course_service import CourseService
@@ -30,6 +32,23 @@ app.add_middleware(
 app.mount("/assets", StaticFiles(directory=STATIC_DIR), name="assets")
 
 course_service = CourseService()
+
+# ─── Rate limiting ────────────────────────────────────────────────────────────
+_rate_store: dict[str, list[float]] = defaultdict(list)
+RATE_LIMIT_REQUESTS = 15
+RATE_LIMIT_WINDOW_SEC = 60
+CODE_MAX_BYTES = 32_768  # 32 KB
+
+
+def _check_rate_limit(client_ip: str) -> bool:
+    now = time.time()
+    timestamps = _rate_store[client_ip]
+    _rate_store[client_ip] = [t for t in timestamps if now - t < RATE_LIMIT_WINDOW_SEC]
+    if len(_rate_store[client_ip]) >= RATE_LIMIT_REQUESTS:
+        return False
+    _rate_store[client_ip].append(now)
+    return True
+
 
 def build_learning_tree() -> list[dict[str, object]]:
     """Single source of truth for left navigation tree based on wiki index."""
@@ -63,6 +82,20 @@ class ProgressMarkRequest(BaseModel):
 class CodingRunRequest(BaseModel):
     task_id: str
     user_code: str
+
+    @field_validator("user_code")
+    @classmethod
+    def validate_code_size(cls, v: str) -> str:
+        if len(v.encode("utf-8")) > CODE_MAX_BYTES:
+            raise ValueError(f"Код слишком большой (макс. {CODE_MAX_BYTES // 1024} KB).")
+        return v
+
+    @field_validator("task_id")
+    @classmethod
+    def validate_task_id(cls, v: str) -> str:
+        if not v or len(v) > 128:
+            raise ValueError("Некорректный task_id.")
+        return v.strip()
 
 
 class InterviewSessionRequest(BaseModel):
@@ -154,7 +187,13 @@ def fundamentals_topic(payload: FundamentalsTopicRequest) -> dict[str, object]:
 
 
 @app.post("/api/coding/run")
-def run_coding(payload: CodingRunRequest) -> dict[str, object]:
+def run_coding(request: Request, payload: CodingRunRequest) -> dict[str, object]:
+    client_ip = request.client.host if request.client else "unknown"
+    if not _check_rate_limit(client_ip):
+        raise HTTPException(
+            status_code=429,
+            detail=f"Слишком много запросов. Максимум {RATE_LIMIT_REQUESTS} в минуту.",
+        )
     task = course_service.get_coding_task(payload.task_id)
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")

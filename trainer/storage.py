@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,8 @@ from trainer.models import (
 DATA_DIR = Path(__file__).parent.parent / "data"
 QUESTIONS_FILE = DATA_DIR / "questions.json"
 PROGRESS_FILE = DATA_DIR / "progress.json"
+
+_PROGRESS_LOCK = threading.Lock()
 
 
 def load_questions() -> dict[str, list[Any]]:
@@ -45,8 +48,11 @@ def save_progress(progress: dict[str, QuestionProgress]) -> None:
         }
         for qid, p in progress.items()
     }
-    with PROGRESS_FILE.open("w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    tmp_file = PROGRESS_FILE.with_suffix(".tmp")
+    with _PROGRESS_LOCK:
+        with tmp_file.open("w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        tmp_file.replace(PROGRESS_FILE)
 
 
 def get_or_create_progress(
