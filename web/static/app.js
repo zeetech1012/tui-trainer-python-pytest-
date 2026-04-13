@@ -746,8 +746,452 @@ async function bootstrap() {
   }
 
   setupHeaderControls();
+  setupKeyboardShortcuts();
+  setupSidebarSearch();
+  setupModeButtons();
+  addKbdHint();
   await renderCurrentStep();
 }
+
+// ─── Keyboard shortcuts ───────────────────────────────────────────────────────
+function setupKeyboardShortcuts() {
+  document.addEventListener("keydown", async (e) => {
+    // Ignore if focus inside input/textarea/editor
+    const tag = document.activeElement?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+      // Ctrl+K — open search even from input
+      if (e.ctrlKey && e.key === "k") { e.preventDefault(); focusSidebarSearch(); }
+      return;
+    }
+    if (document.activeElement?.closest(".monaco-editor")) return;
+
+    if (e.ctrlKey && e.key === "k") { e.preventDefault(); focusSidebarSearch(); return; }
+    if (e.key === "ArrowLeft" && !e.ctrlKey) {
+      e.preventDefault();
+      if (state.currentLessonIndex > 0) { disposeMonaco(); state.currentLessonIndex--; state.currentStepIndex = 0; saveState(); await renderCurrentStep(); }
+      return;
+    }
+    if (e.key === "ArrowRight" && !e.ctrlKey) {
+      e.preventDefault();
+      if (state.currentLessonIndex < state.lessons.length - 1) { disposeMonaco(); state.currentLessonIndex++; state.currentStepIndex = 0; saveState(); await renderCurrentStep(); }
+      return;
+    }
+    // 1/2/3 — switch tabs
+    if (e.key === "1") { clickStepDot(0); return; }
+    if (e.key === "2") { clickStepDot(1); return; }
+    if (e.key === "3") { clickStepDot(2); return; }
+    // Space/Enter — primary action
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      const checkBtn = document.querySelector("#action-check");
+      if (checkBtn && checkBtn.style.display !== "none") { checkBtn.click(); return; }
+      const submitBtn = document.querySelector("#quiz-submit");
+      if (submitBtn && !submitBtn.disabled) { submitBtn.click(); return; }
+      const runBtn = document.querySelector("#pytest-check");
+      if (runBtn && !runBtn.disabled) { runBtn.click(); return; }
+    }
+  });
+}
+
+function clickStepDot(idx) {
+  const dots = document.querySelectorAll(".step-dot");
+  if (dots[idx]) dots[idx].click();
+}
+
+function focusSidebarSearch() {
+  const input = document.querySelector("#sidebar-search");
+  if (input) { input.focus(); input.select(); }
+}
+
+// ─── Sidebar search ───────────────────────────────────────────────────────────
+function setupSidebarSearch() {
+  const input = document.querySelector("#sidebar-search");
+  if (!input) return;
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    document.querySelectorAll(".lesson-btn").forEach((btn) => {
+      const text = btn.textContent.toLowerCase();
+      btn.style.display = !q || text.includes(q) ? "" : "none";
+    });
+    document.querySelectorAll(".tree-group").forEach((group) => {
+      const visible = [...group.querySelectorAll(".lesson-btn")].some((b) => b.style.display !== "none");
+      group.style.display = visible ? "" : "none";
+    });
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { input.value = ""; input.dispatchEvent(new Event("input")); input.blur(); }
+  });
+}
+
+// ─── Task timer ───────────────────────────────────────────────────────────────
+let _taskTimerInterval = null;
+
+function startTaskTimer(containerSelector) {
+  clearInterval(_taskTimerInterval);
+  const el = document.querySelector(containerSelector);
+  if (!el) return;
+  let seconds = 0;
+  const update = () => {
+    seconds++;
+    let cls = "task-timer";
+    if (seconds < 60) cls += " fast";
+    else if (seconds < 180) cls += " medium";
+    else cls += " slow";
+    el.className = cls;
+    el.textContent = `⏱ ${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;
+  };
+  _taskTimerInterval = setInterval(update, 1000);
+  update();
+}
+
+function stopTaskTimer() { clearInterval(_taskTimerInterval); _taskTimerInterval = null; }
+
+// ─── Modal helpers ────────────────────────────────────────────────────────────
+function openModal(html) {
+  const overlay = document.createElement("div");
+  overlay.className = "modal-overlay";
+  overlay.innerHTML = `<div class="modal-box">${html}</div>`;
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+  document.body.appendChild(overlay);
+  overlay.querySelector(".modal-close")?.addEventListener("click", () => overlay.remove());
+  return overlay;
+}
+
+// ─── Flashcards mode ──────────────────────────────────────────────────────────
+async function openFlashcards() {
+  // Collect all quiz items from topicCache, pick weak or random
+  let items = [];
+  try {
+    const data = await api("/api/modes/quiz");
+    items = data.items || [];
+  } catch (_) { return; }
+
+  if (!items.length) { showXpToast("Нет вопросов для повтора!"); return; }
+
+  // Shuffle and limit to 20
+  const shuffled = [...items].sort(() => Math.random() - 0.5).slice(0, 20);
+  let idx = 0;
+  let known = 0;
+
+  const renderCard = () => {
+    if (idx >= shuffled.length) {
+      return `
+        <div style="text-align:center;padding:30px 0">
+          <div style="font-size:48px;margin-bottom:12px">🎉</div>
+          <h3 style="margin:0 0 8px">Повтор завершён!</h3>
+          <p style="color:var(--muted)">Знаю: <strong>${known}</strong> / ${shuffled.length}</p>
+          <button onclick="this.closest('.modal-overlay').remove()" class="primary-btn" style="margin-top:16px">Закрыть</button>
+        </div>`;
+    }
+    const card = shuffled[idx];
+    const correct = card.options ? card.options[card.correct] : card.answer || "";
+    return `
+      <div class="fc-progress">${idx + 1} / ${shuffled.length} &nbsp;·&nbsp; Знаю: ${known}</div>
+      <div class="flashcard-wrap" id="fc-wrap">
+        <div class="flashcard" id="fc-card">
+          <div class="flashcard-face flashcard-front">
+            <div class="flashcard-label">Вопрос</div>
+            <div class="flashcard-q">${card.question}</div>
+            <div class="flashcard-hint">👆 Нажми чтобы увидеть ответ</div>
+          </div>
+          <div class="flashcard-face flashcard-back">
+            <div class="flashcard-label">Ответ</div>
+            <div class="flashcard-a">${correct}</div>
+            ${card.qa_context ? `<div class="flashcard-hint" style="margin-top:10px">💡 ${card.qa_context}</div>` : ""}
+          </div>
+        </div>
+      </div>
+      <div class="fc-actions">
+        <button class="fc-btn-skip" id="fc-skip">✗ Не знаю</button>
+        <button class="fc-btn-flip" id="fc-flip">Показать ответ</button>
+        <button class="fc-btn-know" id="fc-know">✓ Знаю</button>
+      </div>`;
+  };
+
+  const overlay = openModal(`
+    <button class="modal-close">×</button>
+    <div class="modal-title">🃏 Флеш-карточки</div>
+    <div class="modal-subtitle">Быстрый повтор: нажми на карточку чтобы увидеть ответ</div>
+    <div id="fc-body">${renderCard()}</div>
+  `);
+
+  const rebind = () => {
+    overlay.querySelector("#fc-wrap")?.addEventListener("click", () => {
+      overlay.querySelector("#fc-card")?.classList.toggle("flipped");
+    });
+    overlay.querySelector("#fc-flip")?.addEventListener("click", () => {
+      overlay.querySelector("#fc-card")?.classList.add("flipped");
+    });
+    overlay.querySelector("#fc-know")?.addEventListener("click", () => {
+      known++; idx++;
+      overlay.querySelector("#fc-body").innerHTML = renderCard();
+      rebind();
+    });
+    overlay.querySelector("#fc-skip")?.addEventListener("click", () => {
+      idx++;
+      overlay.querySelector("#fc-body").innerHTML = renderCard();
+      rebind();
+    });
+  };
+  rebind();
+}
+
+// ─── Interview simulation ─────────────────────────────────────────────────────
+async function openSimulation() {
+  const SIM_TIME = 45; // seconds per question
+  let simItems = [];
+  let simIdx = 0;
+  let simCorrect = 0;
+  let simResults = [];
+  let simTimerInterval = null;
+  let simTimeLeft = SIM_TIME;
+  let simAnswered = false;
+
+  const renderSetup = () => `
+    <button class="modal-close">×</button>
+    <div class="modal-title">🎯 Симуляция собеседования</div>
+    <div class="modal-subtitle">Таймер 45 сек на вопрос — как на реальном собесе</div>
+    <div class="sim-setup">
+      <div>
+        <label>Тематика</label>
+        <select id="sim-topic">
+          <option value="">Все темы</option>
+          <option value="pytest">pytest</option>
+          <option value="api_testing">API Testing</option>
+          <option value="pytest,api_testing">pytest + API</option>
+          <option value="list,dict,set,comprehensions">Python core</option>
+          <option value="oop">OOP</option>
+        </select>
+      </div>
+      <div>
+        <label>Количество вопросов</label>
+        <select id="sim-count">
+          <option value="5">5 вопросов (~4 мин)</option>
+          <option value="10" selected>10 вопросов (~8 мин)</option>
+          <option value="20">20 вопросов (~15 мин)</option>
+        </select>
+      </div>
+      <button id="sim-start" class="primary-btn" style="margin-top:4px">🚀 Начать симуляцию</button>
+    </div>`;
+
+  const renderQuestion = () => {
+    const q = simItems[simIdx];
+    const opts = q.options.map((opt, i) => `
+      <label class="sim-option" data-index="${i}">
+        <input type="radio" name="sim-ans" value="${i}" style="flex-shrink:0;margin-top:2px" />
+        <span>${opt}</span>
+      </label>`).join("");
+    return `
+      <div class="sim-counter">Вопрос ${simIdx + 1} / ${simItems.length} &nbsp;·&nbsp; ✓ ${simCorrect}</div>
+      <div class="sim-timer-bar-wrap"><div class="sim-timer-bar" id="sim-bar" style="width:100%"></div></div>
+      <div id="sim-time-label" style="font-size:11px;color:var(--muted);text-align:right;margin-bottom:10px">${SIM_TIME}s</div>
+      <div class="sim-q">${q.question}</div>
+      <div class="sim-options">${opts}</div>
+      <button id="sim-submit" class="primary-btn">Ответить</button>
+      <div id="sim-feedback" style="margin-top:10px"></div>`;
+  };
+
+  const renderResults = () => {
+    const pct = Math.round((simCorrect / simItems.length) * 100);
+    const cls = pct >= 70 ? "good" : pct >= 40 ? "ok" : "bad";
+    const rows = simResults.map((r) => `
+      <div class="sim-result-row ${r.ok ? "r-ok" : "r-fail"}">
+        <span class="sim-result-icon">${r.ok ? "✅" : "❌"}</span>
+        <span>${r.question}</span>
+      </div>`).join("");
+    const weak = simResults.filter(r => !r.ok).map(r => r.topic);
+    const weakUniq = [...new Set(weak)];
+    return `
+      <div class="modal-title" style="text-align:center">Результат</div>
+      <div class="sim-score ${cls}">${pct}%</div>
+      <p style="text-align:center;color:var(--muted);margin:0 0 16px">${simCorrect} / ${simItems.length} правильно</p>
+      ${weakUniq.length ? `<p style="font-size:13px;color:var(--warn);margin-bottom:10px">⚠️ Повтори темы: ${weakUniq.join(", ")}</p>` : ""}
+      <div class="sim-results">${rows}</div>
+      <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end">
+        <button id="sim-restart" class="ghost-btn">↺ Ещё раз</button>
+        <button onclick="this.closest('.modal-overlay').remove()" class="primary-btn">Закрыть</button>
+      </div>`;
+  };
+
+  const overlay = openModal(renderSetup());
+  overlay.querySelector(".modal-close").addEventListener("click", () => { clearInterval(simTimerInterval); overlay.remove(); });
+
+  const bindSetup = () => {
+    overlay.querySelector("#sim-start")?.addEventListener("click", async () => {
+      const topicVal = overlay.querySelector("#sim-topic").value;
+      const count = parseInt(overlay.querySelector("#sim-count").value, 10);
+      const url = topicVal ? `/api/modes/quiz?topics=${encodeURIComponent(topicVal)}` : "/api/modes/quiz";
+      try {
+        const data = await api(url);
+        const all = (data.items || []).sort(() => Math.random() - 0.5).slice(0, count);
+        if (!all.length) { showXpToast("Нет вопросов для выбранной темы"); return; }
+        simItems = all;
+        simIdx = 0; simCorrect = 0; simResults = [];
+        overlay.querySelector(".modal-box").innerHTML = renderQuestion();
+        startSimTimer();
+        bindQuestion();
+      } catch (e) { showXpToast("Ошибка загрузки: " + e.message); }
+    });
+  };
+
+  const startSimTimer = () => {
+    clearInterval(simTimerInterval);
+    simTimeLeft = SIM_TIME;
+    simAnswered = false;
+    simTimerInterval = setInterval(() => {
+      simTimeLeft--;
+      const bar = overlay.querySelector("#sim-bar");
+      const label = overlay.querySelector("#sim-time-label");
+      const pct = (simTimeLeft / SIM_TIME) * 100;
+      if (bar) {
+        bar.style.width = pct + "%";
+        bar.className = "sim-timer-bar" + (simTimeLeft <= 10 ? " danger" : simTimeLeft <= 20 ? " warn" : "");
+      }
+      if (label) label.textContent = simTimeLeft + "s";
+      if (simTimeLeft <= 0 && !simAnswered) {
+        simAnswered = true;
+        clearInterval(simTimerInterval);
+        submitSimAnswer(-1); // time out
+      }
+    }, 1000);
+  };
+
+  const submitSimAnswer = (selectedIdx) => {
+    clearInterval(simTimerInterval);
+    simAnswered = true;
+    const q = simItems[simIdx];
+    const isCorrect = selectedIdx === q.correct;
+    if (isCorrect) simCorrect++;
+    simResults.push({ ok: isCorrect, question: q.question, topic: q.topic });
+
+    // Show feedback briefly then advance
+    const feedback = overlay.querySelector("#sim-feedback");
+    if (feedback) {
+      if (selectedIdx === -1) {
+        feedback.innerHTML = `<div class="result-box warn">⏱ Время вышло! Правильно: <strong>${q.options[q.correct]}</strong></div>`;
+      } else if (isCorrect) {
+        feedback.innerHTML = `<div class="result-box ok">✓ Верно!</div>`;
+      } else {
+        feedback.innerHTML = `<div class="result-box error">✗ Неверно. Правильно: <strong>${q.options[q.correct]}</strong></div>`;
+      }
+    }
+    // Highlight options
+    overlay.querySelectorAll(".sim-option").forEach((opt) => {
+      const i = Number(opt.dataset.index);
+      if (i === q.correct) opt.classList.add("correct");
+      else if (i === selectedIdx && !isCorrect) opt.classList.add("wrong");
+    });
+
+    setTimeout(() => {
+      simIdx++;
+      if (simIdx >= simItems.length) {
+        overlay.querySelector(".modal-box").innerHTML = renderResults();
+        bindResults();
+      } else {
+        overlay.querySelector(".modal-box").innerHTML = renderQuestion();
+        startSimTimer();
+        bindQuestion();
+      }
+    }, 1500);
+  };
+
+  const bindQuestion = () => {
+    const submitBtn = overlay.querySelector("#sim-submit");
+    if (submitBtn) submitBtn.addEventListener("click", () => {
+      if (simAnswered) return;
+      const sel = overlay.querySelector('input[name="sim-ans"]:checked');
+      submitSimAnswer(sel ? Number(sel.value) : -1);
+    });
+    overlay.querySelectorAll(".sim-option").forEach((opt) => {
+      opt.addEventListener("click", () => {
+        const radio = opt.querySelector("input[type=radio]");
+        if (radio) radio.checked = true;
+      });
+    });
+  };
+
+  const bindResults = () => {
+    overlay.querySelector("#sim-restart")?.addEventListener("click", () => {
+      overlay.querySelector(".modal-box").innerHTML = renderSetup();
+      bindSetup();
+    });
+  };
+
+  bindSetup();
+}
+
+// ─── Skills dashboard ─────────────────────────────────────────────────────────
+async function openSkills() {
+  let skills = [];
+  try {
+    const data = await api("/api/skill-matrix");
+    skills = data.skills || [];
+  } catch (e) { showXpToast("Ошибка загрузки навыков"); return; }
+
+  const tiles = skills.map((s) => {
+    const hasSeen = s.seen > 0;
+    const acc = hasSeen ? s.accuracy : null;
+    const cls = !hasSeen ? "grey" : acc >= 80 ? "green" : acc >= 40 ? "yellow" : "red";
+    return `
+      <div class="skill-tile ${cls}">
+        <div class="skill-name">${s.topic}</div>
+        <div class="skill-acc ${cls}">${hasSeen ? acc + "%" : "—"}</div>
+        <div class="skill-sub">${hasSeen ? `${s.seen} попыток` : "не изучено"}</div>
+      </div>`;
+  }).join("");
+
+  const total = skills.length;
+  const learned = skills.filter(s => s.seen > 0).length;
+  const green = skills.filter(s => s.accuracy >= 80 && s.seen > 0).length;
+
+  openModal(`
+    <button class="modal-close">×</button>
+    <div class="modal-title">📊 Карта навыков</div>
+    <div class="modal-subtitle">${learned}/${total} тем изучено · ${green} хорошо усвоено (≥80%) · <span style="color:var(--warn)">жёлтый</span> — требует повтора · <span style="color:var(--error)">красный</span> — слабо</div>
+    <div class="skills-grid">${tiles}</div>
+  `);
+}
+
+// ─── Wire up mode buttons ─────────────────────────────────────────────────────
+function setupModeButtons() {
+  document.querySelector("#btn-flashcards")?.addEventListener("click", openFlashcards);
+  document.querySelector("#btn-simulate")?.addEventListener("click", openSimulation);
+  document.querySelector("#btn-skills")?.addEventListener("click", openSkills);
+}
+
+// ─── Add keyboard hint to page ────────────────────────────────────────────────
+function addKbdHint() {
+  const hint = document.createElement("div");
+  hint.className = "kbd-hint";
+  hint.innerHTML = `<span class="kbd">←</span><span class="kbd">→</span> темы &nbsp; <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> шаги &nbsp; <span class="kbd">Space</span> действие &nbsp; <span class="kbd">Ctrl+K</span> поиск`;
+  document.body.appendChild(hint);
+}
+
+// ─── Patch renderTask to show timer ──────────────────────────────────────────
+const _origRenderTask = renderTask;
+renderTask = async function(lesson, payload) {
+  stopTaskTimer();
+  await _origRenderTask(lesson, payload);
+  // Inject timer row after editor-label-row
+  const labelRow = document.querySelector(".editor-label-row");
+  if (labelRow) {
+    const timerSpan = document.createElement("span");
+    timerSpan.id = "task-timer-display";
+    timerSpan.className = "task-timer";
+    timerSpan.textContent = "⏱ 00:00";
+    labelRow.appendChild(timerSpan);
+    startTaskTimer("#task-timer-display");
+  }
+  // Stop timer on solve
+  const origOnClick = document.querySelector("#pytest-check")?.onclick;
+  if (origOnClick) {
+    document.querySelector("#pytest-check").onclick = async function() {
+      await origOnClick.call(this);
+      const result = document.querySelector("#task-result");
+      if (result?.classList.contains("ok")) stopTaskTimer();
+    };
+  }
+};
 
 bootstrap().catch((error) => {
   const summary = document.querySelector("#summary");

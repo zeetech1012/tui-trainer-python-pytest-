@@ -845,6 +845,141 @@
       "difficulty": "medium",
       "priority": 2,
       "qa_context": "Даже в QA live coding часто дают задачи на массивы/строки, где two pointers дает оптимальное решение."
+    },
+    {
+      "id": "t121",
+      "topic": "pytest",
+      "priority": 1,
+      "difficulty": "medium",
+      "question": "Что делает pytest-cov? Как запустить тесты с проверкой минимального coverage?",
+      "answer": "**pytest-cov** — плагин для измерения покрытия кода тестами.\n\n```bash\n# Запуск с coverage отчётом в терминале\npytest --cov=src --cov-report=term-missing tests/\n\n# Падение если coverage < 80%\npytest --cov=src --cov-fail-under=80 tests/\n\n# HTML отчёт\npytest --cov=src --cov-report=html tests/\n# Открыть htmlcov/index.html\n```\n\n**В pyproject.toml:**\n```toml\n[tool.pytest.ini_options]\naddopts = \"--cov=src --cov-report=term-missing --cov-fail-under=75\"\n```\n\n**Исключить из coverage:**\n```python\ndef legacy_func():  # pragma: no cover\n    pass\n```\n\n**На собесе:** 80%+ для бизнес-логики — хороший результат. 100% coverage ≠ отсутствие багов.",
+      "qa_context": "В CI/CD: `pytest --cov=src --cov-fail-under=80` возвращает exit code 2 при недостаточном coverage — pipeline падает. Показывает зрелость тест-проекта."
+    },
+    {
+      "id": "t122",
+      "topic": "pytest",
+      "priority": 1,
+      "difficulty": "medium",
+      "question": "Что такое pytest-xdist? Как ускорить прогон тестов с его помощью?",
+      "answer": "**pytest-xdist** — параллельный запуск тестов в нескольких процессах.\n\n```bash\n# На всех ядрах CPU\npytest -n auto tests/\n\n# На 4 ядрах\npytest -n 4 tests/\n\n# Распределение по файлам\npytest -n auto --dist=loadfile tests/\n```\n\n**Требования к тестам:**\n```python\n# ❌ Плохо — глобальное состояние\nshared_data = []\ndef test_bad():\n    shared_data.append(1)  # гонка данных при параллельном запуске!\n\n# ✅ Хорошо — изоляция через фикстуры\n@pytest.fixture\ndef fresh_data():\n    return []\n\ndef test_good(fresh_data):\n    fresh_data.append(1)  # безопасно\n```\n\n**На собесе:** Тесты должны быть независимы — нельзя использовать общее mutable состояние.",
+      "qa_context": "Для больших тест-сьютов (500+ тестов) pytest-xdist сокращает время прогона с 10 минут до 2-3. Ключевое условие: тесты изолированы через фикстуры."
+    },
+    {
+      "id": "t123",
+      "topic": "pytest",
+      "priority": 1,
+      "difficulty": "easy",
+      "question": "В чём разница между mocker.patch и unittest.mock.patch?",
+      "answer": "**mocker.patch** (pytest-mock):\n```python\ndef test_send_email(mocker):\n    mock = mocker.patch('myapp.mail.send')\n    send_notification('test@example.com')\n    mock.assert_called_once()\n# ✅ Автооткат после теста — не нужен @patch декоратор или with\n```\n\n**unittest.mock.patch** (стандартная библиотека):\n```python\nfrom unittest.mock import patch\n\n# Как декоратор\n@patch('myapp.mail.send')\ndef test_send_email(mock_send):\n    send_notification('test@example.com')\n    mock_send.assert_called_once()\n\n# Как контекстный менеджер\ndef test_send_email2():\n    with patch('myapp.mail.send') as mock_send:\n        send_notification('test@example.com')\n        mock_send.assert_called_once()\n# ❌ Нужно явно управлять откатом\n```\n\n**mocker.spy** — отслеживает вызовы без замены реализации:\n```python\ndef test_calc(mocker):\n    spy = mocker.spy(math, 'sqrt')\n    result = math.sqrt(16)\n    spy.assert_called_once_with(16)\n    assert result == 4.0  # реальный sqrt вызвался!\n```\n\n**На собесе:** `mocker.patch` — меньше кода, автооткат. `unittest.mock.patch` — без зависимостей.",
+      "qa_context": "pytest-mock — стандартный выбор для pytest-проектов. `mocker` фикстура автоматически откатывает все моки после теста. `mocker.spy` нет аналога в unittest.mock."
+    },
+    {
+      "id": "t124",
+      "topic": "async",
+      "priority": 2,
+      "difficulty": "medium",
+      "question": "Как тестировать async функции с pytest-asyncio? Чем отличается AsyncMock от MagicMock?",
+      "answer": "**pytest-asyncio** — запускает async тест-функции в event loop.\n\n```python\nimport pytest\n\n@pytest.mark.asyncio\nasync def test_async_function():\n    result = await some_async_operation()\n    assert result == 'expected'\n\n# asyncio_mode = 'auto' в pytest.ini — не нужен декоратор\nasync def test_without_decorator():\n    result = await fetch_data()\n    assert result is not None\n```\n\n**AsyncMock — для async функций:**\n```python\nfrom unittest.mock import AsyncMock\n\nasync def test_fetch_user(mocker):\n    # MagicMock бросит TypeError при await!\n    mock_db = mocker.patch('myapp.db.get_user', new_callable=AsyncMock)\n    mock_db.return_value = {'id': 1, 'name': 'Alice'}\n\n    result = await get_user_profile(user_id=1)\n\n    mock_db.assert_awaited_once_with(1)  # проверяем что await был вызван\n    assert result['name'] == 'Alice'\n```\n\n**На собесе:** MagicMock не является awaitable — при `await mock()` бросает `TypeError`. AsyncMock возвращает awaitable результат.",
+      "qa_context": "FastAPI/aiohttp — async по умолчанию. `assert_awaited_once_with` вместо `assert_called_once_with` для async моков. `httpx.AsyncClient` для тестирования async FastAPI endpoints."
+    },
+    {
+      "id": "t125",
+      "topic": "async",
+      "priority": 2,
+      "difficulty": "medium",
+      "question": "Как тестировать FastAPI приложения? В чём разница TestClient и AsyncClient?",
+      "answer": "**TestClient** (синхронный, через Starlette):\n```python\nfrom fastapi.testclient import TestClient\nfrom myapp.main import app\n\n@pytest.fixture\ndef client():\n    return TestClient(app)\n\ndef test_health(client):\n    response = client.get('/health')\n    assert response.status_code == 200\n    assert response.json() == {'status': 'ok'}\n```\n\n**AsyncClient** (async, через httpx):\n```python\nimport pytest\nfrom httpx import AsyncClient\nfrom myapp.main import app\n\n@pytest.fixture\nasync def async_client():\n    async with AsyncClient(app=app, base_url='http://test') as client:\n        yield client\n\n@pytest.mark.asyncio\nasync def test_health(async_client):\n    response = await async_client.get('/health')\n    assert response.status_code == 200\n```\n\n**Когда что использовать:**\n- TestClient — большинство тестов, проще синтаксис, нет async complexity\n- AsyncClient — background tasks, WebSocket, тесты с реальными async dependency\n\n**На собесе:** TestClient запускает приложение в отдельном thread, достаточно для 90% тестов.",
+      "qa_context": "FastAPI — самый популярный Python framework для backend. `TestClient` из starlette — стандартный выбор. `httpx.AsyncClient` — когда нужны реальные async операции в тестах."
+    },
+    {
+      "id": "t126",
+      "topic": "api_testing",
+      "priority": 1,
+      "difficulty": "medium",
+      "question": "Как параметризовать негативные тесты API? Что такое Boundary Value Analysis?",
+      "answer": "**Параметризованные негативные тесты:**\n```python\nimport pytest\nimport requests\n\n@pytest.mark.parametrize('payload,expected_status', [\n    ({}, 422),                                         # пустое тело\n    ({'name': 'Alice'}, 422),                          # нет email\n    ({'name': '', 'email': 'a@b.com'}, 422),           # пустая строка\n    ({'name': 'A'*256, 'email': 'a@b.com'}, 422),      # слишком длинное имя\n    ({'name': 'Alice', 'email': 'bad-email'}, 422),    # невалидный email\n    ({'name': 123, 'email': 'a@b.com'}, 422),          # неверный тип\n])\ndef test_create_user_validation(api_client, payload, expected_status):\n    resp = api_client.post('/users', json=payload)\n    assert resp.status_code == expected_status\n```\n\n**Boundary Value Analysis (граничные значения):**\n```python\n@pytest.mark.parametrize('age,expected', [\n    (0, 422),    # ниже минимума\n    (1, 201),    # минимально допустимый\n    (120, 201),  # максимально допустимый\n    (121, 422),  # выше максимума\n])\ndef test_user_age_boundary(api_client, age, expected):\n    resp = api_client.post('/users', json={'name': 'Test', 'email': 't@t.com', 'age': age})\n    assert resp.status_code == expected\n```\n\n**На собесе:** BVA — тестирование min, max, min-1, max+1. Большинство ошибок именно на границах.",
+      "qa_context": "Правило для собеса: каждый позитивный тест → минимум один негативный. Параметризация по статус-кодам и payload — признак опытного QA."
+    },
+    {
+      "id": "t127",
+      "topic": "api_testing",
+      "priority": 1,
+      "difficulty": "medium",
+      "question": "Чем 401 отличается от 403? Как тестировать оба сценария?",
+      "answer": "**401 Unauthorized** — нет аутентификации (нет токена или токен неверный).\n**403 Forbidden** — аутентифицирован, но нет прав доступа.\n\n```python\n# Тест 401 — без токена\ndef test_protected_without_token(base_url):\n    response = requests.get(f'{base_url}/users/me')\n    assert response.status_code == 401\n\n# Тест 401 — неверный токен\ndef test_protected_invalid_token(base_url):\n    response = requests.get(\n        f'{base_url}/users/me',\n        headers={'Authorization': 'Bearer invalid_xyz'}\n    )\n    assert response.status_code == 401\n\n# Тест 403 — валидный токен, но нет прав\ndef test_admin_endpoint_with_user_token(base_url, user_auth_token):\n    response = requests.get(\n        f'{base_url}/admin/dashboard',\n        headers={'Authorization': f'Bearer {user_auth_token}'}\n    )\n    assert response.status_code == 403\n    # Хороший API указывает причину\n    assert 'permission' in str(response.json()).lower() or 'forbidden' in str(response.json()).lower()\n```\n\n**На собесе:** 401 — 'кто ты?'. 403 — 'знаем кто ты, но нельзя'.",
+      "qa_context": "401 vs 403 — классический вопрос. Тестировать оба: отсутствие токена → 401, неверная роль → 403. API должен различать эти случаи."
+    },
+    {
+      "id": "t128",
+      "topic": "api_testing",
+      "priority": 2,
+      "difficulty": "medium",
+      "question": "Как правильно хранить credentials и токены в тест-проекте?",
+      "answer": "**❌ Антипаттерны:**\n```python\n# Хардкод в коде — токен попадёт в git!\nBASE_URL = 'https://api.example.com'\nTOKEN = 'eyJ0eXAiOiJKV1Qi...'  # НИКОГДА ТАК!\n\n# Хардкод в conftest.py\n@pytest.fixture\ndef auth_token():\n    return 'secret_token_12345'  # ПЛОХО\n```\n\n**✅ Правильные подходы:**\n```python\nimport os\nfrom dotenv import load_dotenv\n\n# 1. Переменные окружения (для CI/CD)\nTOKEN = os.environ['TEST_API_TOKEN']  # KeyError если нет → явная ошибка\n\n# 2. .env файл + python-dotenv (для локальной разработки)\nload_dotenv()  # загружает .env\nTOKEN = os.getenv('TEST_API_TOKEN')\n\n# 3. Фикстура получает fresh token через логин\n@pytest.fixture(scope='session')\ndef auth_token():\n    resp = requests.post(f'{os.getenv(\"BASE_URL\")}/auth/login', json={\n        'email': os.environ['TEST_USER_EMAIL'],\n        'password': os.environ['TEST_USER_PASSWORD'],\n    })\n    return resp.json()['access_token']\n```\n\n**.gitignore обязательно:**\n```\n.env\n*.token\ncredentials.json\n```\n\n**На собесе:** Никогда не хардкодить credentials. `os.environ` для CI, `.env` + `dotenv` для локальной разработки.",
+      "qa_context": "Безопасность в тестах — часто спрашивают на senior позициях. Показывает зрелость: secrets в environment variables, не в коде. CI secrets через GitHub Actions/GitLab CI secrets."
+    },
+    {
+      "id": "t129",
+      "topic": "pytest",
+      "priority": 1,
+      "difficulty": "medium",
+      "question": "Как работает иерархия conftest.py? Что происходит при конфликте фикстур с одинаковым именем?",
+      "answer": "**Иерархия conftest.py:**\n```\ntests/\n├── conftest.py          ← scope: все тесты\n├── api/\n│   ├── conftest.py      ← scope: только tests/api/\n│   └── test_users.py\n└── ui/\n    ├── conftest.py      ← scope: только tests/ui/\n    └── test_login.py\n```\n\n**pytest ищет фикстуру снизу вверх:**\n1. В самом тест-файле\n2. В conftest.py той же папки\n3. В conftest.py родительских папок\n4. Встроенные фикстуры pytest\n\n**Переопределение (override):**\n```python\n# tests/conftest.py\n@pytest.fixture\ndef base_url():\n    return 'https://staging.api.com'\n\n# tests/smoke/conftest.py — переопределяем для smoke\n@pytest.fixture\ndef base_url():  # ПЕРЕОПРЕДЕЛЯЕТ родительскую фикстуру\n    return 'https://prod.api.com'  # smoke на проде\n\n# tests/smoke/test_health.py\ndef test_health(base_url):\n    # base_url = 'https://prod.api.com' — из ближайшего conftest\n    ...\n```\n\n**Scope конфликт — ошибка:**\n```python\n# ❌ session-scoped фикстура не может использовать function-scoped\n@pytest.fixture(scope='function')\ndef temp_user(): ...\n\n@pytest.fixture(scope='session')\ndef admin(temp_user): ...  # ScopeMismatch!\n```",
+      "qa_context": "conftest.py иерархия — ключевой вопрос на собесе. Правило: ищется снизу вверх, ближайшая побеждает. Scope: session > module > function — нельзя использовать меньший scope в большем."
+    },
+    {
+      "id": "t130",
+      "topic": "pytest",
+      "priority": 2,
+      "difficulty": "hard",
+      "question": "Что такое pytest hooks? Назови 3 часто используемых hook в conftest.py.",
+      "answer": "**pytest hooks** — функции в conftest.py, которые pytest вызывает в определённые моменты.\n\n**Часто используемые:**\n\n```python\n# 1. pytest_configure — регистрация маркеров при старте\ndef pytest_configure(config):\n    config.addinivalue_line('markers', 'smoke: быстрые smoke тесты')\n    config.addinivalue_line('markers', 'regression: полная регрессия')\n\n\n# 2. pytest_collection_modifyitems — изменить список тестов после сбора\ndef pytest_collection_modifyitems(config, items):\n    # Добавить маркер slow тестам в папке integration/\n    for item in items:\n        if 'integration' in str(item.fspath):\n            item.add_marker(pytest.mark.slow)\n\n\n# 3. pytest_runtest_makereport — действие после каждого теста\n@pytest.hookimpl(hookwrapper=True)\ndef pytest_runtest_makereport(item, call):\n    outcome = yield\n    report = outcome.get_result()\n    if report.failed:\n        # Сделать скриншот, залогировать, сохранить request/response\n        print(f'FAILED: {item.nodeid}')\n\n\n# 4. pytest_sessionfinish — финальный отчёт\ndef pytest_sessionfinish(session, exitstatus):\n    print(f'Finished with exit code {exitstatus}')\n    print(f'Tests run: {session.testscollected}')\n```\n\n**На собесе:** hooks — продвинутый уровень. Показывает понимание pytest architecture.",
+      "qa_context": "hooks используются для: регистрации маркеров (pytest_configure), добавления скриншотов при падении (pytest_runtest_makereport), кастомной фильтрации тестов (pytest_collection_modifyitems)."
+    },
+    {
+      "id": "t131",
+      "topic": "pytest",
+      "priority": 2,
+      "difficulty": "hard",
+      "question": "Что такое pytest-timeout? Как задать таймаут глобально и для конкретного теста?",
+      "answer": "**pytest-timeout** — ограничивает время выполнения теста.\n\n```bash\n# Глобально для всех тестов (30 сек)\npytest --timeout=30 tests/\n```\n\n**В конфигурации:**\n```ini\n# pytest.ini\n[pytest]\ntimeout = 30\n```\n\n**Для конкретного теста:**\n```python\nimport pytest\n\n@pytest.mark.timeout(10)  # этот тест — не более 10 сек\ndef test_slow_api():\n    response = requests.get('https://api.example.com/heavy')\n    assert response.status_code == 200\n\n@pytest.mark.timeout(0)   # без таймаута (переопределяет глобальный)\ndef test_no_timeout():\n    ...\n```\n\n**Для async тестов:**\n```python\n@pytest.mark.asyncio\n@pytest.mark.timeout(5)\nasync def test_async_endpoint():\n    response = await client.get('/slow-endpoint')\n    assert response.status_code == 200\n```\n\n**На собесе:** таймаут предотвращает зависание тестов при сетевых проблемах. В CI обязательно.",
+      "qa_context": "В CI/CD без таймаута один зависший тест может заблокировать весь pipeline. `--timeout=60` — разумный дефолт для API тестов. `@pytest.mark.timeout(5)` для unit тестов."
+    },
+    {
+      "id": "t132",
+      "topic": "api_testing",
+      "priority": 1,
+      "difficulty": "medium",
+      "question": "Как тестировать pagination API? Как проверить что все страницы возвращают корректные данные?",
+      "answer": "**Тестирование пагинации:**\n```python\nimport pytest\nimport requests\n\ndef test_pagination_first_page(api_client):\n    resp = api_client.get('/users', params={'page': 1, 'per_page': 10})\n    assert resp.status_code == 200\n    data = resp.json()\n\n    # Проверяем мета-данные пагинации\n    assert 'items' in data\n    assert 'total' in data\n    assert 'page' in data\n    assert 'per_page' in data\n    assert len(data['items']) <= 10  # не больше per_page\n    assert data['page'] == 1\n\ndef test_pagination_page_size(api_client):\n    resp_10 = api_client.get('/users', params={'per_page': 10})\n    resp_20 = api_client.get('/users', params={'per_page': 20})\n\n    assert len(resp_10.json()['items']) <= 10\n    assert len(resp_20.json()['items']) <= 20\n\ndef test_pagination_no_duplicates(api_client):\n    '''Проверить что нет дублей между страницами.'''\n    all_ids = []\n    page = 1\n    while True:\n        resp = api_client.get('/users', params={'page': page, 'per_page': 50})\n        items = resp.json()['items']\n        if not items:\n            break\n        all_ids.extend(item['id'] for item in items)\n        page += 1\n\n    assert len(all_ids) == len(set(all_ids)), 'Дубли между страницами!'\n\n@pytest.mark.parametrize('page,per_page', [\n    (0, 10),   # нулевая страница → 422\n    (-1, 10),  # отрицательная страница → 422\n    (1, 0),    # нулевой размер страницы → 422\n    (1, 1001), # слишком большой размер → 422\n])\ndef test_pagination_invalid_params(api_client, page, per_page):\n    resp = api_client.get('/users', params={'page': page, 'per_page': per_page})\n    assert resp.status_code == 422\n```",
+      "qa_context": "Тестирование пагинации — частый вопрос на собесе WB/Ozon. Ключевые проверки: meta-поля (total, page, per_page), нет дублей между страницами, boundary values для параметров."
+    },
+    {
+      "id": "t133",
+      "topic": "api_testing",
+      "priority": 2,
+      "difficulty": "medium",
+      "question": "Как тестировать загрузку файлов (multipart/form-data) через requests?",
+      "answer": "**Загрузка файла через requests:**\n```python\nimport pytest\nimport requests\nimport io\n\ndef test_upload_file(api_client):\n    # Загрузка реального файла\n    with open('test_data/avatar.png', 'rb') as f:\n        resp = api_client.post('/users/1/avatar', files={'file': f})\n    assert resp.status_code == 200\n\ndef test_upload_file_in_memory(api_client):\n    # Создать файл в памяти — не нужен реальный файл\n    file_content = b'fake image content'\n    file_obj = io.BytesIO(file_content)\n    resp = api_client.post(\n        '/users/1/avatar',\n        files={'file': ('test.png', file_obj, 'image/png')}\n    )\n    assert resp.status_code == 200\n    assert 'url' in resp.json()\n\ndef test_upload_invalid_file_type(api_client):\n    # Загрузить исполняемый файл — должен быть отклонён\n    resp = api_client.post(\n        '/users/1/avatar',\n        files={'file': ('malware.exe', b'MZ...', 'application/octet-stream')}\n    )\n    assert resp.status_code in (400, 422)\n\ndef test_upload_file_too_large(api_client):\n    # Файл больше лимита\n    large_file = io.BytesIO(b'0' * 11 * 1024 * 1024)  # 11 MB\n    resp = api_client.post(\n        '/users/1/avatar',\n        files={'file': ('large.jpg', large_file, 'image/jpeg')}\n    )\n    assert resp.status_code in (400, 413)  # 413 Payload Too Large\n```",
+      "qa_context": "multipart/form-data тесты — реже встречаются но важны. `io.BytesIO` для файлов в памяти — не нужны реальные файлы на диске. `files=('name', content, mime_type)` — полный контроль."
+    },
+    {
+      "id": "t134",
+      "topic": "pytest",
+      "priority": 2,
+      "difficulty": "medium",
+      "question": "Что такое pytest.ini_options vs setup.cfg vs pyproject.toml для конфигурации pytest?",
+      "answer": "**3 варианта конфигурации pytest:**\n\n```ini\n# 1. pytest.ini — только для pytest, простой формат\n[pytest]\ntestpaths = tests\naddopts = -v --tb=short\nmarkers =\n    smoke: smoke тесты\n    regression: регрессия\n```\n\n```ini\n# 2. setup.cfg — можно хранить конфиг разных инструментов\n[tool:pytest]\ntestpaths = tests\naddopts = -v\nmarkers = smoke: smoke тесты\n```\n\n```toml\n# 3. pyproject.toml — современный стандарт (рекомендуется)\n[tool.pytest.ini_options]\ntestpaths = [\"tests\"]\naddopts = [\"-v\", \"--tb=short\", \"--cov=src\"]\nmarkers = [\n    \"smoke: smoke тесты\",\n    \"regression: регрессия\",\n    \"slow: медленные тесты (>10 сек)\",\n]\nasyncio_mode = \"auto\"\ntimeout = 60\n```\n\n**Ключевые параметры addopts:**\n- `-v` — verbose вывод\n- `--tb=short` — короткий traceback\n- `-x` — стоп на первом провале\n- `--strict-markers` — ошибка если маркер не зарегистрирован\n\n**На собесе:** pyproject.toml — современный стандарт. `--strict-markers` предотвращает опечатки в маркерах.",
+      "qa_context": "Конфигурация pytest — обязательный вопрос. pyproject.toml как единый конфиг для всего проекта (pytest, black, mypy, isort). `addopts` с `--strict-markers` — признак зрелого проекта."
+    },
+    {
+      "id": "t135",
+      "topic": "api_testing",
+      "priority": 1,
+      "difficulty": "easy",
+      "question": "Как проверить response time (время ответа) API в тестах?",
+      "answer": "**Проверка времени ответа через requests:**\n```python\nimport time\nimport pytest\nimport requests\n\ndef test_response_time(api_client):\n    # requests.Response содержит elapsed (timedelta)\n    resp = api_client.get('/users')\n    assert resp.status_code == 200\n\n    # elapsed.total_seconds() — время в секундах\n    response_time = resp.elapsed.total_seconds()\n    assert response_time < 2.0, f'Слишком долго: {response_time:.2f}s'\n\n\n# Параметризованные SLA тесты\n@pytest.mark.parametrize('endpoint,max_seconds', [\n    ('/health',          0.5),   # быстрый healthcheck\n    ('/users',           2.0),   # список пользователей\n    ('/users/1',         1.0),   # получить пользователя\n    ('/reports/monthly', 10.0),  # тяжёлый отчёт\n])\ndef test_endpoint_sla(api_client, endpoint, max_seconds):\n    resp = api_client.get(endpoint)\n    assert resp.status_code == 200\n    elapsed = resp.elapsed.total_seconds()\n    assert elapsed < max_seconds, \\\n        f'{endpoint}: {elapsed:.2f}s > SLA {max_seconds}s'\n\n\n# Через time (если нет доступа к resp.elapsed)\ndef test_manual_timing(api_client):\n    start = time.time()\n    resp = api_client.get('/heavy-endpoint')\n    elapsed = time.time() - start\n    assert elapsed < 5.0\n```\n\n**На собесе:** `resp.elapsed.total_seconds()` — встроенный таймер requests. SLA тесты — проверка нефункциональных требований.",
+      "qa_context": "Performance тесты — базовый уровень через `resp.elapsed`. Для нагрузочного тестирования — locust или k6. На собесе: 'как проверить что API отвечает быстро' — именно этот паттерн."
     }
   ],
   "coding": [
@@ -1857,6 +1992,134 @@
         "Если prefix стал пустым — ответа нет"
       ],
       "qa_context": "Комбинирует строки, циклы и срезы — частый формат live coding."
+    },
+    {
+      "id": "c069",
+      "topic": "pytest",
+      "priority": 1,
+      "difficulty": "medium",
+      "qa_context": "Фикстура с yield и teardown — обязательный паттерн на собесе. Показывает понимание scope, setup/teardown, и изоляции тестов.",
+      "description": "Напиши pytest фикстуру `temp_file` со scope='function', которая создаёт временный файл перед тестом и удаляет его после (через yield + teardown). Используй `tempfile.NamedTemporaryFile` или `tmp_path` фикстуру pytest. Фикстура должна возвращать путь к файлу как `pathlib.Path`.",
+      "starter_code": "import pytest\nimport pathlib\nimport tempfile\n\n\n@pytest.fixture(scope='function')\ndef temp_file():\n    # 1. Создай временный файл\n    # 2. Используй yield для передачи пути в тест\n    # 3. В teardown: удали файл если он существует\n    pass\n\n\n# Пример использования:\n# def test_write_file(temp_file):\n#     temp_file.write_text('hello')\n#     assert temp_file.read_text() == 'hello'\n# После теста файл должен быть удалён\n",
+      "solution": "import pytest\nimport pathlib\nimport tempfile\nimport os\n\n\n@pytest.fixture(scope='function')\ndef temp_file():\n    # Setup: создаём временный файл\n    with tempfile.NamedTemporaryFile(delete=False, suffix='.txt') as f:\n        path = pathlib.Path(f.name)\n\n    yield path  # передаём путь в тест\n\n    # Teardown: удаляем файл после теста\n    if path.exists():\n        path.unlink()\n\n\n# Альтернатива через встроенную tmp_path фикстуру:\n@pytest.fixture(scope='function')\ndef temp_file_v2(tmp_path):\n    # tmp_path — встроенная pytest фикстура, создаёт временную директорию\n    # pytest сам удаляет после теста\n    file_path = tmp_path / 'test_file.txt'\n    yield file_path\n    # Очистка не нужна — tmp_path удаляется автоматически\n\n\ndef test_write_file(temp_file):\n    temp_file.write_text('hello')\n    assert temp_file.read_text() == 'hello'\n    assert temp_file.exists()\n",
+      "hints": [
+        "tempfile.NamedTemporaryFile(delete=False) — создаёт файл, который не удаляется при закрытии",
+        "yield path — всё до yield это setup, всё после — teardown",
+        "path.exists() перед unlink() — предотвращает ошибку если файл уже удалён",
+        "Альтернатива: используй встроенную фикстуру pytest `tmp_path` — она автоматически очищается"
+      ]
+    },
+    {
+      "id": "c070",
+      "topic": "pytest",
+      "priority": 1,
+      "difficulty": "medium",
+      "qa_context": "indirect=True в parametrize — продвинутый паттерн для параметризации фикстур. Показывает понимание как данные передаются через request.param.",
+      "description": "Напиши фикстуру `user_data` которая принимает параметр через `request.param` и возвращает словарь с данными пользователя по роли ('admin', 'user', 'guest'). Напиши параметризованный тест с `indirect=True` который проверяет что у каждой роли правильный набор permissions.",
+      "starter_code": "import pytest\n\nROLES = {\n    'admin':  {'name': 'Admin',  'permissions': ['read', 'write', 'delete']},\n    'user':   {'name': 'User',   'permissions': ['read', 'write']},\n    'guest':  {'name': 'Guest',  'permissions': ['read']},\n}\n\n\n@pytest.fixture\ndef user_data(request):\n    # Получи роль из request.param\n    # Верни данные пользователя из ROLES\n    pass\n\n\n# Напиши параметризованный тест:\n# @pytest.mark.parametrize('user_data,expected_perm_count', [...], indirect=['user_data'])\ndef test_user_permissions(user_data, expected_perm_count):\n    # Проверь что количество permissions == expected_perm_count\n    pass\n",
+      "solution": "import pytest\n\nROLES = {\n    'admin': {'name': 'Admin',  'permissions': ['read', 'write', 'delete']},\n    'user':  {'name': 'User',   'permissions': ['read', 'write']},\n    'guest': {'name': 'Guest',  'permissions': ['read']},\n}\n\n\n@pytest.fixture\ndef user_data(request):\n    role = request.param  # получаем параметр из @pytest.mark.parametrize\n    return ROLES[role]\n\n\n@pytest.mark.parametrize('user_data,expected_perm_count', [\n    ('admin', 3),\n    ('user',  2),\n    ('guest', 1),\n], indirect=['user_data'])  # только user_data — indirect, expected_perm_count — прямой параметр\ndef test_user_permissions(user_data, expected_perm_count):\n    assert len(user_data['permissions']) == expected_perm_count\n    assert 'read' in user_data['permissions']  # все роли могут читать\n",
+      "hints": [
+        "request.param — специальный атрибут фикстуры для получения параметра из parametrize",
+        "indirect=['user_data'] — только user_data идёт через фикстуру, expected_perm_count — прямой параметр",
+        "indirect=True — ВСЕ параметры идут через фикстуры (нужно несколько фикстур)",
+        "indirect=['user_data'] — ТОЛЬКО user_data через фикстуру, остальные прямо в тест"
+      ]
+    },
+    {
+      "id": "c071",
+      "topic": "pytest",
+      "priority": 2,
+      "difficulty": "hard",
+      "qa_context": "AsyncMock — обязательный инструмент для тестирования async кода. Показывает понимание async/await и мокирования в Python.",
+      "description": "Напиши async функцию `get_user_profile(user_id)` которая вызывает `db.get_user(user_id)` (async) и `cache.get(user_id)` (async). Если cache возвращает данные — верни их, иначе получи из db. Напиши тест с AsyncMock для обоих сценариев (cache hit и cache miss).",
+      "starter_code": "import pytest\nfrom unittest.mock import AsyncMock\n\n\n# Тестируемая функция\nasync def get_user_profile(user_id: int, db, cache) -> dict:\n    # Проверь cache сначала\n    # Если есть — верни из cache\n    # Если нет — получи из db и верни\n    pass\n\n\n# Тест 1: cache hit\n@pytest.mark.asyncio\nasync def test_get_user_from_cache():\n    # Замокай db и cache с AsyncMock\n    # cache должен вернуть данные\n    # Проверь что db НЕ вызывался\n    pass\n\n\n# Тест 2: cache miss\n@pytest.mark.asyncio\nasync def test_get_user_from_db():\n    # cache возвращает None\n    # db возвращает данные\n    # Проверь что оба были вызваны\n    pass\n",
+      "solution": "import pytest\nfrom unittest.mock import AsyncMock\n\n\nasync def get_user_profile(user_id: int, db, cache) -> dict:\n    cached = await cache.get(user_id)\n    if cached:\n        return cached\n    return await db.get_user(user_id)\n\n\n@pytest.mark.asyncio\nasync def test_get_user_from_cache():\n    user = {'id': 1, 'name': 'Alice'}\n\n    mock_db = AsyncMock()\n    mock_cache = AsyncMock()\n    mock_cache.get.return_value = user  # cache hit!\n\n    result = await get_user_profile(1, db=mock_db, cache=mock_cache)\n\n    assert result == user\n    mock_cache.get.assert_awaited_once_with(1)\n    mock_db.get_user.assert_not_awaited()  # db не вызывался!\n\n\n@pytest.mark.asyncio\nasync def test_get_user_from_db():\n    user = {'id': 1, 'name': 'Alice'}\n\n    mock_db = AsyncMock()\n    mock_cache = AsyncMock()\n    mock_cache.get.return_value = None   # cache miss!\n    mock_db.get_user.return_value = user\n\n    result = await get_user_profile(1, db=mock_db, cache=mock_cache)\n\n    assert result == user\n    mock_cache.get.assert_awaited_once_with(1)\n    mock_db.get_user.assert_awaited_once_with(1)  # db вызвался!\n",
+      "hints": [
+        "AsyncMock() — мок для async функций. `mock.method.return_value = data` задаёт возвращаемое значение",
+        "assert_awaited_once_with(args) — проверяет что async функция была вызвана с await один раз",
+        "assert_not_awaited() — проверяет что функция НЕ вызывалась",
+        "@pytest.mark.asyncio + async def test_... — запускает async тест в event loop"
+      ]
+    },
+    {
+      "id": "c072",
+      "topic": "api_testing",
+      "priority": 1,
+      "difficulty": "medium",
+      "qa_context": "Параметризованные негативные тесты + проверка структуры ошибки — классическое задание на собесе QA Python.",
+      "description": "Напиши функцию `assert_error_response(response, expected_status, expected_field=None)` которая проверяет: 1) статус код, 2) наличие поля 'detail' или 'error' в теле, 3) если передан expected_field — что имя поля присутствует в тексте ошибки. Используй её в параметризованном тесте для проверки 5 невалидных сценариев создания пользователя.",
+      "starter_code": "import pytest\nfrom unittest.mock import MagicMock\n\n\ndef assert_error_response(response, expected_status: int, expected_field: str = None):\n    # 1. Проверь статус код\n    # 2. Проверь наличие 'detail' или 'error' в теле\n    # 3. Если expected_field — проверь что он упоминается в тексте ошибки\n    pass\n\n\n# Симуляция API ответов для теста\ndef make_mock_response(status_code: int, body: dict) -> MagicMock:\n    mock = MagicMock()\n    mock.status_code = status_code\n    mock.json.return_value = body\n    return mock\n\n\n@pytest.mark.parametrize('payload,expected_status,expected_field', [\n    # Добавь 5 сценариев\n])\ndef test_create_user_errors(payload, expected_status, expected_field):\n    # Симулируй вызов API и проверь через assert_error_response\n    pass\n",
+      "solution": "import pytest\nfrom unittest.mock import MagicMock\n\n\ndef assert_error_response(response, expected_status: int, expected_field: str = None):\n    assert response.status_code == expected_status, \\\n        f'Expected {expected_status}, got {response.status_code}'\n\n    body = response.json()\n    has_error_key = 'detail' in body or 'error' in body or 'message' in body\n    assert has_error_key, f'No error key in response body: {body}'\n\n    if expected_field:\n        error_text = str(body).lower()\n        assert expected_field.lower() in error_text, \\\n            f\"Expected field '{expected_field}' in error text: {body}\"\n\n\ndef make_mock_response(status_code: int, body: dict) -> MagicMock:\n    mock = MagicMock()\n    mock.status_code = status_code\n    mock.json.return_value = body\n    return mock\n\n\n@pytest.mark.parametrize('payload,expected_status,expected_field', [\n    ({}, 422, None),                                              # пустое тело\n    ({'name': 'Alice'}, 422, 'email'),                            # нет email\n    ({'email': 'alice@ex.com'}, 422, 'name'),                     # нет name\n    ({'name': '', 'email': 'alice@ex.com'}, 422, 'name'),         # пустое name\n    ({'name': 'Alice', 'email': 'invalid'}, 422, 'email'),        # невалидный email\n])\ndef test_create_user_errors(payload, expected_status, expected_field):\n    # В реальных тестах здесь был бы api_client.post('/users', json=payload)\n    # Симулируем для unit теста\n    error_body = {'detail': f'Validation error: {expected_field or \"unknown\"}'}\n    response = make_mock_response(expected_status, error_body)\n\n    assert_error_response(response, expected_status, expected_field)\n",
+      "hints": [
+        "assert_error_response — helper функция для переиспользования в нескольких тестах",
+        "str(body).lower() — простой способ найти поле в любой вложенной структуре",
+        "MagicMock() для симуляции response объекта в unit тестах",
+        "expected_field=None — опциональный параметр, проверяем только если передан"
+      ]
+    },
+    {
+      "id": "c073",
+      "topic": "api_testing",
+      "priority": 1,
+      "difficulty": "medium",
+      "qa_context": "Фикстура для auth с разными ролями — обязательный паттерн. Показывает понимание scope, параметризации фикстур и организации тестов.",
+      "description": "Напиши конфигурацию фикстур для тестирования API с разными ролями пользователей. Создай: 1) `auth_token(role)` фикстуру которая возвращает токен для роли через requests_mock, 2) параметризованный тест который проверяет доступ к /admin endpoint — только admin получает 200, остальные 403.",
+      "starter_code": "import pytest\nfrom unittest.mock import MagicMock\n\nUSER_TOKENS = {\n    'admin':   'token_admin_xyz',\n    'manager': 'token_manager_xyz',\n    'user':    'token_user_xyz',\n}\n\nPERMISSIONS = {\n    'admin':   {'admin': 200},\n    'manager': {'admin': 403},\n    'user':    {'admin': 403},\n}\n\n\n@pytest.fixture\ndef auth_token(request):\n    # Получи роль из request.param, верни токен из USER_TOKENS\n    pass\n\n\ndef check_admin_access(token: str) -> int:\n    \"\"\"Симуляция API: проверяет доступ к /admin.\"\"\"\n    for role, tok in USER_TOKENS.items():\n        if tok == token:\n            return PERMISSIONS[role].get('admin', 403)\n    return 401\n\n\n@pytest.mark.parametrize('auth_token,expected_status', [\n    # ('admin', 200), ('manager', 403), ('user', 403)\n], indirect=['auth_token'])\ndef test_admin_access(auth_token, expected_status):\n    # Вызови check_admin_access с токеном\n    # Проверь статус код\n    pass\n",
+      "solution": "import pytest\n\nUSER_TOKENS = {\n    'admin':   'token_admin_xyz',\n    'manager': 'token_manager_xyz',\n    'user':    'token_user_xyz',\n}\n\nPERMISSIONS = {\n    'admin':   {'admin': 200},\n    'manager': {'admin': 403},\n    'user':    {'admin': 403},\n}\n\n\n@pytest.fixture\ndef auth_token(request):\n    role = request.param\n    return USER_TOKENS[role]\n\n\ndef check_admin_access(token: str) -> int:\n    for role, tok in USER_TOKENS.items():\n        if tok == token:\n            return PERMISSIONS[role].get('admin', 403)\n    return 401\n\n\n@pytest.mark.parametrize('auth_token,expected_status', [\n    ('admin',   200),\n    ('manager', 403),\n    ('user',    403),\n], indirect=['auth_token'])\ndef test_admin_access(auth_token, expected_status):\n    status = check_admin_access(auth_token)\n    assert status == expected_status, \\\n        f'Expected {expected_status}, got {status} for token {auth_token}'\n",
+      "hints": [
+        "request.param в фикстуре — получить параметр из parametrize при indirect=True",
+        "indirect=['auth_token'] — только auth_token через фикстуру, expected_status — прямой параметр",
+        "Этот паттерн тестирует RBAC (Role-Based Access Control) — частый сценарий на собесе",
+        "В реальных тестах auth_token фикстура делала бы HTTP запрос на /auth/login"
+      ]
+    },
+    {
+      "id": "c074",
+      "topic": "api_testing",
+      "priority": 2,
+      "difficulty": "medium",
+      "qa_context": "Граничные значения + параметризация — классическое задание. Показывает знание BVA и умение организовать тест-данные.",
+      "description": "Напиши функцию `validate_age(age)` которая принимает возраст и возвращает True если 18 <= age <= 120, иначе False. Напиши параметризованный тест покрывающий: граничные значения (17, 18, 120, 121), типичные значения (0, 25, 65), невалидные типы (None, 'abc', -1).",
+      "starter_code": "import pytest\n\n\ndef validate_age(age) -> bool:\n    # Реализуй: True если 18 <= age <= 120\n    # Для нечисловых значений: False (без исключений)\n    pass\n\n\n@pytest.mark.parametrize('age,expected', [\n    # Граничные значения (BVA)\n    # ...\n    # Типичные значения\n    # ...\n    # Невалидные типы\n    # ...\n])\ndef test_validate_age(age, expected):\n    assert validate_age(age) == expected\n",
+      "solution": "import pytest\n\n\ndef validate_age(age) -> bool:\n    try:\n        return 18 <= int(age) <= 120\n    except (TypeError, ValueError):\n        return False\n\n\n@pytest.mark.parametrize('age,expected', [\n    # Граничные значения (BVA) — самое важное!\n    (17,   False),   # ниже минимума\n    (18,   True),    # минимально допустимый\n    (120,  True),    # максимально допустимый\n    (121,  False),   # выше максимума\n\n    # Типичные значения\n    (0,    False),\n    (25,   True),\n    (65,   True),\n\n    # Отрицательные числа\n    (-1,   False),\n\n    # Невалидные типы\n    (None,  False),\n    ('abc', False),\n    ('25',  True),   # строка-число — допустимо через int()\n])\ndef test_validate_age(age, expected):\n    assert validate_age(age) == expected, f'validate_age({age!r}) should be {expected}'\n",
+      "hints": [
+        "BVA: всегда тестируй min-1, min, max, max+1 — большинство ошибок там",
+        "try/except (TypeError, ValueError) — безопасная обработка невалидных типов",
+        "int('25') == 25 — строковые числа можно принять или отклонить (зависит от требований)",
+        "f'validate_age({age!r}) should be {expected}' — !r показывает repr, удобно для отладки"
+      ]
+    },
+    {
+      "id": "c075",
+      "topic": "pytest",
+      "priority": 2,
+      "difficulty": "hard",
+      "qa_context": "conftest.py с hooks — продвинутый уровень. pytest_configure для регистрации маркеров показывает понимание pytest lifecycle.",
+      "description": "Напиши conftest.py который: 1) регистрирует маркеры 'smoke', 'regression', 'slow' через pytest_configure hook, 2) добавляет фикстуру `timer` которая измеряет время выполнения теста и выводит результат, 3) добавляет hook pytest_runtest_logreport который логирует FAILED тесты с их nodeid.",
+      "starter_code": "import pytest\nimport time\n\n\n# 1. Регистрация маркеров\ndef pytest_configure(config):\n    # Зарегистрируй 3 маркера: smoke, regression, slow\n    pass\n\n\n# 2. Фикстура-таймер\n@pytest.fixture(autouse=False)\ndef timer():\n    # Засеки время до yield\n    # После yield: вычисли прошедшее время\n    # Выведи: f'Test duration: {elapsed:.3f}s'\n    pass\n\n\n# 3. Hook для логирования провалов\ndef pytest_runtest_logreport(report):\n    # Логируй только FAILED тесты на стадии 'call'\n    pass\n\n\n# Тест для проверки фикстуры timer:\ndef test_with_timer(timer):\n    import time\n    time.sleep(0.05)  # Должен напечатать ~'Test duration: 0.050s'\n    assert True\n",
+      "solution": "import pytest\nimport time\n\n\ndef pytest_configure(config):\n    config.addinivalue_line('markers', 'smoke: быстрые smoke тесты (< 1 сек)')\n    config.addinivalue_line('markers', 'regression: полный регрессионный прогон')\n    config.addinivalue_line('markers', 'slow: медленные тесты (> 10 сек)')\n\n\n@pytest.fixture(autouse=False)\ndef timer():\n    start = time.perf_counter()\n    yield\n    elapsed = time.perf_counter() - start\n    print(f'\\nTest duration: {elapsed:.3f}s')\n\n\ndef pytest_runtest_logreport(report):\n    if report.failed and report.when == 'call':\n        print(f'\\n❌ FAILED: {report.nodeid}')\n\n\ndef test_with_timer(timer):\n    time.sleep(0.05)\n    assert True\n\n\n@pytest.mark.smoke\ndef test_smoke_example():\n    assert 1 + 1 == 2\n\n\n@pytest.mark.slow\ndef test_slow_example(timer):\n    time.sleep(0.1)\n    assert True\n",
+      "hints": [
+        "config.addinivalue_line('markers', 'name: description') — регистрация маркера",
+        "time.perf_counter() — более точный таймер чем time.time()",
+        "yield в фикстуре: до yield = setup, после yield = teardown",
+        "report.when == 'call' — стадия выполнения теста (setup/call/teardown)"
+      ]
+    },
+    {
+      "id": "c076",
+      "topic": "api_testing",
+      "priority": 1,
+      "difficulty": "easy",
+      "qa_context": "Проверка response time — базовый SLA тест. Показывает что QA думает о нефункциональных требованиях.",
+      "description": "Напиши функцию `check_sla(response, max_seconds)` которая проверяет что время ответа не превышает max_seconds. Используй `response.elapsed.total_seconds()`. Напиши параметризованный тест с mock-ответами для 3 endpoints с разными SLA (health: 0.5s, users: 2s, reports: 10s).",
+      "starter_code": "import pytest\nfrom unittest.mock import MagicMock\nfrom datetime import timedelta\n\n\ndef check_sla(response, max_seconds: float) -> None:\n    \"\"\"Проверяет что response.elapsed <= max_seconds. Бросает AssertionError если нет.\"\"\"\n    # Получи elapsed через response.elapsed.total_seconds()\n    # Сформируй понятное сообщение об ошибке\n    pass\n\n\ndef make_response_with_elapsed(elapsed_seconds: float) -> MagicMock:\n    \"\"\"Создаёт mock response с заданным временем ответа.\"\"\"\n    mock = MagicMock()\n    mock.elapsed = timedelta(seconds=elapsed_seconds)\n    mock.status_code = 200\n    return mock\n\n\n@pytest.mark.parametrize('endpoint,elapsed,max_sla,should_pass', [\n    # ('/health',  0.3,  0.5,  True),  # укладывается в SLA\n    # ...\n])\ndef test_sla_check(endpoint, elapsed, max_sla, should_pass):\n    response = make_response_with_elapsed(elapsed)\n    if should_pass:\n        check_sla(response, max_sla)  # не должно бросить ошибку\n    else:\n        with pytest.raises(AssertionError):\n            check_sla(response, max_sla)\n",
+      "solution": "import pytest\nfrom unittest.mock import MagicMock\nfrom datetime import timedelta\n\n\ndef check_sla(response, max_seconds: float) -> None:\n    elapsed = response.elapsed.total_seconds()\n    assert elapsed <= max_seconds, (\n        f'SLA violated: response took {elapsed:.3f}s, max allowed {max_seconds}s'\n    )\n\n\ndef make_response_with_elapsed(elapsed_seconds: float) -> MagicMock:\n    mock = MagicMock()\n    mock.elapsed = timedelta(seconds=elapsed_seconds)\n    mock.status_code = 200\n    return mock\n\n\n@pytest.mark.parametrize('endpoint,elapsed,max_sla,should_pass', [\n    ('/health',  0.3,  0.5,  True),   # 0.3s < 0.5s → OK\n    ('/health',  0.6,  0.5,  False),  # 0.6s > 0.5s → FAIL\n    ('/users',   1.5,  2.0,  True),   # 1.5s < 2.0s → OK\n    ('/users',   2.5,  2.0,  False),  # 2.5s > 2.0s → FAIL\n    ('/reports', 8.0,  10.0, True),   # 8s < 10s → OK\n])\ndef test_sla_check(endpoint, elapsed, max_sla, should_pass):\n    response = make_response_with_elapsed(elapsed)\n    if should_pass:\n        check_sla(response, max_sla)  # не должно бросить\n    else:\n        with pytest.raises(AssertionError, match='SLA violated'):\n            check_sla(response, max_sla)\n",
+      "hints": [
+        "response.elapsed — это datetime.timedelta. .total_seconds() преобразует в float",
+        "timedelta(seconds=0.3).total_seconds() == 0.3 — можно создать timedelta из секунд",
+        "pytest.raises(AssertionError, match='SLA violated') — проверяет что бросается нужное исключение с нужным текстом",
+        "Хорошее сообщение об ошибке: включай elapsed И max_sla — легче дебажить"
+      ]
     }
   ],
   "quiz": [
@@ -2489,6 +2752,156 @@
       "difficulty": "medium",
       "priority": 3,
       "qa_context": "В тестах: `isinstance(response_body, dict)` — проверка типа ответа. `isinstance(user_id, (int, str))` — принимаем оба типа ID. В schema validation — основной инструмент."
+    },
+    {
+      "id": "q043",
+      "topic": "pytest",
+      "priority": 1,
+      "difficulty": "medium",
+      "question": "Какой pytest плагин используется для параллельного запуска тестов?",
+      "options": [
+        "pytest-parallel",
+        "pytest-xdist",
+        "pytest-concurrent",
+        "pytest-multiprocess"
+      ],
+      "correct": 1,
+      "qa_context": "pytest-xdist: `pytest -n auto` — на всех ядрах, `-n 4` — на 4 ядрах. Тесты должны быть изолированы через фикстуры."
+    },
+    {
+      "id": "q044",
+      "topic": "pytest",
+      "priority": 1,
+      "difficulty": "easy",
+      "question": "Как запустить pytest с проверкой минимального coverage 80%?",
+      "options": [
+        "pytest --coverage-min=80",
+        "pytest --cov=src --cov-fail-under=80",
+        "pytest --min-coverage=80",
+        "pytest --cov-threshold=80"
+      ],
+      "correct": 1,
+      "qa_context": "pytest-cov: `--cov=src` — что измерять, `--cov-fail-under=80` — минимум. В CI: exit code 2 при недостаточном coverage."
+    },
+    {
+      "id": "q045",
+      "topic": "pytest",
+      "priority": 2,
+      "difficulty": "medium",
+      "question": "Чем mocker.patch (pytest-mock) отличается от unittest.mock.patch?",
+      "options": [
+        "mocker.patch работает только с классами",
+        "mocker.patch автоматически откатывает мок после теста, не нужен декоратор @patch",
+        "mocker.patch быстрее по производительности",
+        "Нет разницы, это одно и то же"
+      ],
+      "correct": 1,
+      "qa_context": "pytest-mock: `mocker.patch(...)` — автооткат после теста. `unittest.mock.patch` — нужен декоратор или `with`. `mocker.spy` — нет аналога в unittest."
+    },
+    {
+      "id": "q046",
+      "topic": "pytest",
+      "priority": 2,
+      "difficulty": "medium",
+      "question": "Что произойдёт при ScopeMismatch: session-scoped фикстура использует function-scoped?",
+      "options": [
+        "Тест пропустится (skip)",
+        "pytest выдаст ошибку ScopeMismatch при запуске",
+        "Фикстура будет создаваться заново для каждого теста",
+        "pytest автоматически понизит scope до function"
+      ],
+      "correct": 1,
+      "qa_context": "Scope иерархия: session > module > function. Фикстура с меньшим scope не может использоваться в большем. Pytest бросает ScopeMismatch error."
+    },
+    {
+      "id": "q047",
+      "topic": "async",
+      "priority": 2,
+      "difficulty": "medium",
+      "question": "Почему нельзя использовать MagicMock для мокирования async функции?",
+      "options": [
+        "MagicMock не поддерживает метод assert_called_with",
+        "MagicMock при await бросает TypeError — он не является awaitable",
+        "MagicMock слишком медленный для async тестов",
+        "MagicMock работает только с синхронными функциями в Python 3.9+"
+      ],
+      "correct": 1,
+      "qa_context": "AsyncMock (Python 3.8+) — awaitable мок. MagicMock не реализует __await__, поэтому `await mock_func()` бросает TypeError. `mocker.patch('func', new_callable=AsyncMock)`."
+    },
+    {
+      "id": "q048",
+      "topic": "api_testing",
+      "priority": 1,
+      "difficulty": "easy",
+      "question": "Какой HTTP статус код означает 'аутентифицирован, но нет прав доступа'?",
+      "options": [
+        "401 Unauthorized",
+        "404 Not Found",
+        "403 Forbidden",
+        "400 Bad Request"
+      ],
+      "correct": 2,
+      "qa_context": "401 — не аутентифицирован (нет токена / токен неверный). 403 — аутентифицирован, но нет прав (роль недостаточная). Тестировать оба сценария обязательно."
+    },
+    {
+      "id": "q049",
+      "topic": "api_testing",
+      "priority": 1,
+      "difficulty": "medium",
+      "question": "Что такое Boundary Value Analysis в контексте API тестирования?",
+      "options": [
+        "Тестирование API на разных серверах",
+        "Тестирование значений на границах допустимого диапазона (min, max, min-1, max+1)",
+        "Проверка границ JSON схемы ответа",
+        "Анализ времени ответа API под нагрузкой"
+      ],
+      "correct": 1,
+      "qa_context": "BVA: тестировать min-1, min, max, max+1. Пример: age(1-120) → тестировать 0, 1, 120, 121. Большинство ошибок валидации именно на границах диапазонов."
+    },
+    {
+      "id": "q050",
+      "topic": "api_testing",
+      "priority": 1,
+      "difficulty": "easy",
+      "question": "Как получить время ответа API запроса в requests?",
+      "options": [
+        "response.time",
+        "response.elapsed.total_seconds()",
+        "response.duration",
+        "requests.timer.get()"
+      ],
+      "correct": 1,
+      "qa_context": "`resp.elapsed` — это `datetime.timedelta`. `resp.elapsed.total_seconds()` — время в секундах с плавающей точкой. Используй для SLA проверок: `assert resp.elapsed.total_seconds() < 2.0`."
+    },
+    {
+      "id": "q051",
+      "topic": "api_testing",
+      "priority": 2,
+      "difficulty": "medium",
+      "question": "Почему нельзя хардкодить credentials (токены, пароли) в тест-коде?",
+      "options": [
+        "Это замедляет тесты",
+        "Python не поддерживает строки длиннее 256 символов",
+        "Credentials попадут в git историю — утечка секретов",
+        "Тесты будут падать при смене токена"
+      ],
+      "correct": 2,
+      "qa_context": "Credentials в коде → git commit → утечка. Правильно: `os.environ['TOKEN']`, `.env` файл в `.gitignore`, CI secrets (GitHub Actions/GitLab). Показывает security awareness."
+    },
+    {
+      "id": "q052",
+      "topic": "pytest",
+      "priority": 2,
+      "difficulty": "hard",
+      "question": "Что такое pytest hook `pytest_collection_modifyitems`?",
+      "options": [
+        "Хук для изменения фикстур после создания",
+        "Хук для добавления/удаления/сортировки тестов после их сбора",
+        "Хук для изменения параметров parametrize",
+        "Хук для регистрации плагинов"
+      ],
+      "correct": 1,
+      "qa_context": "hooks в conftest.py: `pytest_configure` (регистрация маркеров), `pytest_collection_modifyitems` (фильтрация/сортировка тестов), `pytest_runtest_makereport` (действия при падении)."
     }
   ]
 }
