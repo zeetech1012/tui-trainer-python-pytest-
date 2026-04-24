@@ -24,6 +24,36 @@ const LEVELS = [
   { name: "Principal", min: 350, max: Infinity, emoji: "🏆", color: "#f59e0b" },
 ];
 
+const TOPIC_LABELS = {
+  "list": "List — срезы, sort, методы",
+  "dict": "Dict — get, setdefault, comprehension",
+  "set": "Set — операции, frozenset",
+  "comprehensions": "Comprehensions",
+  "strings": "Strings — split, strip, парсинг",
+  "errors": "Errors — try/except, raise",
+  "functions": "Functions — *args, **kwargs",
+  "modules": "Modules — import, пакеты",
+  "files": "Files — with open, pathlib",
+  "oop": "ООП — классы, наследование",
+  "pytest": "Pytest — fixtures, parametrize",
+  "api_testing": "API Testing — requests, mock",
+  "algorithms": "Algorithms — LeetCode",
+  "generators": "Generators — yield",
+  "python_internals": "Python Internals — GIL",
+  "datetime": "Datetime — strftime, timedelta",
+  "scope": "Scope — LEGB, global",
+  "decorators": "Decorators — @wraps",
+  "async": "Async/Await — asyncio",
+  "collections": "Collections — Counter, deque",
+  "functools": "Functools — lru_cache",
+  "itertools": "Itertools — chain, groupby",
+  "typing": "Typing — Optional, Union",
+  "pattern_matching": "Pattern Matching",
+  "patterns": "Design Patterns",
+  "tuple": "Tuple — namedtuple",
+  "playwright": "Playwright — locators",
+};
+
 // ─── State ────────────────────────────────────────────────────────────────────
 let monacoEditor = null;
 
@@ -39,6 +69,7 @@ const state = {
   theme: "auto",
   xp: 0,
   streak: 0,
+  currentQuizByLesson: {},
 };
 
 // ─── LocalStorage ─────────────────────────────────────────────────────────────
@@ -48,6 +79,7 @@ function saveState() {
   localStorage.setItem("xp", String(state.xp));
   localStorage.setItem("streak", String(state.streak));
   localStorage.setItem("currentLessonIndex", String(state.currentLessonIndex));
+  localStorage.setItem("currentStepIndex", String(state.currentStepIndex));
 }
 
 function loadState() {
@@ -62,6 +94,8 @@ function loadState() {
   state.streak = parseInt(localStorage.getItem("streak") || "0", 10);
   const savedIdx = parseInt(localStorage.getItem("currentLessonIndex") || "0", 10);
   if (!isNaN(savedIdx)) state.currentLessonIndex = savedIdx;
+  const savedStep = parseInt(localStorage.getItem("currentStepIndex") || "0", 10);
+  if (!isNaN(savedStep) && savedStep < stepTypes.length) state.currentStepIndex = savedStep;
 }
 
 function applyTheme() {
@@ -131,8 +165,8 @@ function updateXpDisplay() {
   if (el) el.innerHTML = `${level.emoji} ${state.xp} XP · <span class="level-name">${level.name}</span>`;
   const streakEl = document.querySelector("#streak-display");
   if (streakEl) {
-    streakEl.textContent = state.streak > 1 ? `🔥 ${state.streak}` : "";
-    streakEl.style.display = state.streak > 1 ? "" : "none";
+    streakEl.textContent = state.streak >= 1 ? `🔥 ${state.streak}` : "";
+    streakEl.style.display = state.streak >= 1 ? "" : "none";
   }
 }
 
@@ -159,6 +193,30 @@ function disposeMonaco() {
     monacoEditor.dispose();
     monacoEditor = null;
   }
+}
+
+// ─── Pytest error formatter ───────────────────────────────────────────────────
+function formatPytestError(message) {
+  if (!message) return "❌ Тест не прошёл.";
+  function esc(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  const lines = message.split("\n");
+  const keyLines = [];
+  const seen = new Set();
+  for (let i = 0; i < lines.length; i++) {
+    if (/FAILED|AssertionError|assert\s|Error:/.test(lines[i])) {
+      for (let j = Math.max(0, i - 1); j < Math.min(lines.length, i + 3); j++) {
+        if (!seen.has(j)) { keyLines.push(lines[j]); seen.add(j); }
+      }
+    }
+  }
+  const summary = (keyLines.length ? keyLines : lines.slice(0, 6)).join("\n");
+  return `<pre style="font-size:12.5px;margin:0;overflow-x:auto">${esc(summary)}</pre>
+<details style="margin-top:6px">
+  <summary style="cursor:pointer;font-size:12px;color:var(--muted)">Полный вывод pytest</summary>
+  <pre style="font-size:12px;max-height:200px;overflow:auto;margin-top:4px">${esc(message)}</pre>
+</details>`;
 }
 
 // ─── Code extraction from Markdown ───────────────────────────────────────────
@@ -333,7 +391,7 @@ function updateProgress() {
   updateXpDisplay();
   if (state.globalSummary) {
     const weak = state.globalSummary.weakest_topics.length
-      ? state.globalSummary.weakest_topics.join(", ")
+      ? state.globalSummary.weakest_topics.map((t) => TOPIC_LABELS[t] || t).join(", ")
       : "пока нет";
     setText(
       "#summary",
@@ -544,9 +602,20 @@ async function renderTask(lesson, payload) {
         updateProgress();
         renderSidebar();
         renderTopbar();
+        const nextBtn = document.createElement("button");
+        nextBtn.className = "primary-btn";
+        nextBtn.style.cssText = "margin-top:12px;display:block;width:100%;";
+        nextBtn.textContent = "К проверке знаний →";
+        nextBtn.onclick = async () => {
+          disposeMonaco();
+          state.currentStepIndex = 2;
+          saveState();
+          await renderCurrentStep();
+        };
+        result.insertAdjacentElement("afterend", nextBtn);
       } else {
         result.className = "result-box error";
-        result.textContent = `❌ Тест не прошёл:\n${response.message}`;
+        result.innerHTML = `<strong>❌ Тест не прошёл:</strong><br>${formatPytestError(response.message)}`;
       }
     } catch (err) {
       result.className = "result-box error";
@@ -560,9 +629,10 @@ async function renderTask(lesson, payload) {
 // ─── Quiz step ────────────────────────────────────────────────────────────────
 function renderQuiz(lesson, payload) {
   const quizList = payload.quiz || [];
-  const quiz = quizList.length
-    ? quizList[Math.floor(Math.random() * quizList.length)]
-    : null;
+  if (!state.currentQuizByLesson[lesson.id] && quizList.length) {
+    state.currentQuizByLesson[lesson.id] = quizList[Math.floor(Math.random() * quizList.length)];
+  }
+  const quiz = state.currentQuizByLesson[lesson.id] || null;
 
   setText("#step-title", `${lesson.title}: проверка знаний`);
   setText("#step-subtitle", "Выбери правильный ответ и нажми «Проверить».");
@@ -637,6 +707,22 @@ function renderQuiz(lesson, payload) {
       renderSidebar();
       renderTopbar();
       saveState();
+      const nextBtn = document.createElement("button");
+      nextBtn.className = "primary-btn";
+      nextBtn.style.cssText = "margin-top:12px;display:block;width:100%;";
+      if (state.currentLessonIndex < state.lessons.length - 1) {
+        nextBtn.textContent = "К следующей теме →";
+        nextBtn.onclick = async () => {
+          state.currentLessonIndex += 1;
+          state.currentStepIndex = 0;
+          saveState();
+          await renderCurrentStep();
+        };
+      } else {
+        nextBtn.textContent = "🏆 Курс завершён!";
+        nextBtn.disabled = true;
+      }
+      result.insertAdjacentElement("afterend", nextBtn);
     } else {
       state.streak = 0;
       result.className = "result-box error";
@@ -662,7 +748,26 @@ function setupBottomButtons() {
     await renderCurrentStep();
   };
 
-  document.querySelector("#action-next-topic").onclick = async () => {
+  const nextTopicBtn = document.querySelector("#action-next-topic");
+  let confirmPending = false;
+  nextTopicBtn.onclick = async () => {
+    if (!isLessonDone(getLesson().id) && !confirmPending) {
+      confirmPending = true;
+      const done = getCompletion(getLesson().id);
+      const incomplete = stepTypes.filter((t) => !done[t]).map((t) => stepTitles[t]).join(", ");
+      nextTopicBtn.textContent = `⚠ Не завершено (${incomplete}). Нажми ещё раз →`;
+      nextTopicBtn.style.background = "var(--warn)";
+      nextTopicBtn.style.borderColor = "var(--warn)";
+      setTimeout(() => {
+        if (confirmPending) {
+          confirmPending = false;
+          nextTopicBtn.textContent = "К следующей теме →";
+          nextTopicBtn.style.background = "";
+          nextTopicBtn.style.borderColor = "";
+        }
+      }, 3500);
+      return;
+    }
     if (state.currentLessonIndex < state.lessons.length - 1) {
       disposeMonaco();
       state.currentLessonIndex += 1;
