@@ -24,6 +24,36 @@ const LEVELS = [
   { name: "Principal", min: 350, max: Infinity, emoji: "🏆", color: "#f59e0b" },
 ];
 
+const TOPIC_LABELS = {
+  "list": "List — срезы, sort, методы",
+  "dict": "Dict — get, setdefault, comprehension",
+  "set": "Set — операции, frozenset",
+  "comprehensions": "Comprehensions",
+  "strings": "Strings — split, strip, парсинг",
+  "errors": "Errors — try/except, raise",
+  "functions": "Functions — *args, **kwargs",
+  "modules": "Modules — import, пакеты",
+  "files": "Files — with open, pathlib",
+  "oop": "ООП — классы, наследование",
+  "pytest": "Pytest — fixtures, parametrize",
+  "api_testing": "API Testing — requests, mock",
+  "algorithms": "Algorithms — LeetCode",
+  "generators": "Generators — yield",
+  "python_internals": "Python Internals — GIL",
+  "datetime": "Datetime — strftime, timedelta",
+  "scope": "Scope — LEGB, global",
+  "decorators": "Decorators — @wraps",
+  "async": "Async/Await — asyncio",
+  "collections": "Collections — Counter, deque",
+  "functools": "Functools — lru_cache",
+  "itertools": "Itertools — chain, groupby",
+  "typing": "Typing — Optional, Union",
+  "pattern_matching": "Pattern Matching",
+  "patterns": "Design Patterns",
+  "tuple": "Tuple — namedtuple",
+  "playwright": "Playwright — locators",
+};
+
 // ─── State ────────────────────────────────────────────────────────────────────
 let monacoEditor = null;
 
@@ -39,6 +69,7 @@ const state = {
   theme: "auto",
   xp: 0,
   streak: 0,
+  currentQuizByLesson: {},
 };
 
 // ─── LocalStorage ─────────────────────────────────────────────────────────────
@@ -48,6 +79,7 @@ function saveState() {
   localStorage.setItem("xp", String(state.xp));
   localStorage.setItem("streak", String(state.streak));
   localStorage.setItem("currentLessonIndex", String(state.currentLessonIndex));
+  localStorage.setItem("currentStepIndex", String(state.currentStepIndex));
 }
 
 function loadState() {
@@ -62,6 +94,8 @@ function loadState() {
   state.streak = parseInt(localStorage.getItem("streak") || "0", 10);
   const savedIdx = parseInt(localStorage.getItem("currentLessonIndex") || "0", 10);
   if (!isNaN(savedIdx)) state.currentLessonIndex = savedIdx;
+  const savedStep = parseInt(localStorage.getItem("currentStepIndex") || "0", 10);
+  if (!isNaN(savedStep) && savedStep < stepTypes.length) state.currentStepIndex = savedStep;
 }
 
 function applyTheme() {
@@ -131,8 +165,8 @@ function updateXpDisplay() {
   if (el) el.innerHTML = `${level.emoji} ${state.xp} XP · <span class="level-name">${level.name}</span>`;
   const streakEl = document.querySelector("#streak-display");
   if (streakEl) {
-    streakEl.textContent = state.streak > 1 ? `🔥 ${state.streak}` : "";
-    streakEl.style.display = state.streak > 1 ? "" : "none";
+    streakEl.textContent = state.streak >= 1 ? `🔥 ${state.streak}` : "";
+    streakEl.style.display = state.streak >= 1 ? "" : "none";
   }
 }
 
@@ -159,6 +193,30 @@ function disposeMonaco() {
     monacoEditor.dispose();
     monacoEditor = null;
   }
+}
+
+// ─── Pytest error formatter ───────────────────────────────────────────────────
+function formatPytestError(message) {
+  if (!message) return "❌ Тест не прошёл.";
+  function esc(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  const lines = message.split("\n");
+  const keyLines = [];
+  const seen = new Set();
+  for (let i = 0; i < lines.length; i++) {
+    if (/FAILED|AssertionError|assert\s|Error:/.test(lines[i])) {
+      for (let j = Math.max(0, i - 1); j < Math.min(lines.length, i + 3); j++) {
+        if (!seen.has(j)) { keyLines.push(lines[j]); seen.add(j); }
+      }
+    }
+  }
+  const summary = (keyLines.length ? keyLines : lines.slice(0, 6)).join("\n");
+  return `<pre style="font-size:12.5px;margin:0;overflow-x:auto">${esc(summary)}</pre>
+<details style="margin-top:6px">
+  <summary style="cursor:pointer;font-size:12px;color:var(--muted)">Полный вывод pytest</summary>
+  <pre style="font-size:12px;max-height:200px;overflow:auto;margin-top:4px">${esc(message)}</pre>
+</details>`;
 }
 
 // ─── Code extraction from Markdown ───────────────────────────────────────────
@@ -270,6 +328,7 @@ function renderSidebar() {
       const btn = document.createElement("button");
       btn.className = `lesson-btn${active ? " active" : ""}${isDone ? " done" : ""}`;
       btn.type = "button";
+      if (active) btn.setAttribute("aria-current", "page"); /* O6 */
       btn.innerHTML = `
         <span class="lesson-main"><span>${item.title}</span></span>
         <span class="lesson-status ${isDone ? "done" : "todo"}">${isDone ? "✔" : "○"}</span>
@@ -308,7 +367,9 @@ function renderTopbar() {
     const dot = document.createElement("button");
     dot.className = "step-dot";
     dot.title = stepTitles[t];
-    dot.setAttribute("aria-label", `Шаг: ${stepTitles[t]}`);
+    const dotStatus = done[t] ? "пройдено" : i === state.currentStepIndex ? "текущий" : "не начат";
+    dot.setAttribute("aria-label", `${stepTitles[t]}: ${dotStatus}`); /* O5 */
+    if (i === state.currentStepIndex) dot.setAttribute("aria-current", "step");
     if (done[t]) dot.classList.add("done");
     if (i === state.currentStepIndex) dot.classList.add("active");
     dot.onclick = async () => {
@@ -333,7 +394,7 @@ function updateProgress() {
   updateXpDisplay();
   if (state.globalSummary) {
     const weak = state.globalSummary.weakest_topics.length
-      ? state.globalSummary.weakest_topics.join(", ")
+      ? state.globalSummary.weakest_topics.map((t) => TOPIC_LABELS[t] || t).join(", ")
       : "пока нет";
     setText(
       "#summary",
@@ -342,14 +403,44 @@ function updateProgress() {
   }
 }
 
-// ─── Tab switcher helper ──────────────────────────────────────────────────────
+// ─── Tab switcher helper (WCAG 2.1 AA: role=tab, aria-selected, arrow keys) ───
+function activateTab(container, tabs, target) {
+  tabs.forEach((b) => {
+    b.classList.remove("active");
+    b.setAttribute("aria-selected", "false");
+    b.setAttribute("tabindex", "-1");
+  });
+  container.querySelectorAll("[data-panel]").forEach((p) => {
+    p.classList.remove("active");
+    p.hidden = true;
+  });
+  target.classList.add("active");
+  target.setAttribute("aria-selected", "true");
+  target.setAttribute("tabindex", "0");
+  const panel = container.querySelector(`[data-panel="${target.dataset.tab}"]`);
+  if (panel) { panel.classList.add("active"); panel.hidden = false; }
+}
+
 function setupTabs(container) {
-  container.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.onclick = () => {
-      container.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-      container.querySelectorAll("[data-panel]").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active");
-      container.querySelector(`[data-panel="${btn.dataset.tab}"]`).classList.add("active");
+  const tabs = Array.from(container.querySelectorAll(".tab-btn"));
+  tabs.forEach((btn, idx) => {
+    btn.onclick = () => activateTab(container, tabs, btn);
+    btn.onkeydown = (e) => {
+      let next = null;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        next = tabs[(idx + 1) % tabs.length];
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        next = tabs[(idx - 1 + tabs.length) % tabs.length];
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        next = tabs[0];
+      } else if (e.key === "End") {
+        e.preventDefault();
+        next = tabs[tabs.length - 1];
+      }
+      if (next) { activateTab(container, tabs, next); next.focus(); }
     };
   });
 }
@@ -402,19 +493,31 @@ async function renderTheory(lesson, payload) {
     : "<p>Вопросов для этой темы пока нет.</p>";
 
   content.innerHTML = `
-    <div class="tab-bar">
-      <button class="tab-btn active" data-tab="0">📖 Теория</button>
-      <button class="tab-btn" data-tab="1">💻 Примеры кода (${codeBlocks.length})</button>
-      <button class="tab-btn" data-tab="2">💬 На собесе (${allCards.length})</button>
+    <div class="tab-bar" role="tablist" aria-label="Разделы темы">
+      <button class="tab-btn active" data-tab="0"
+              role="tab" id="tab-0" aria-selected="true" aria-controls="panel-0" tabindex="0">
+        <span aria-hidden="true">📖</span> Теория
+      </button>
+      <button class="tab-btn" data-tab="1"
+              role="tab" id="tab-1" aria-selected="false" aria-controls="panel-1" tabindex="-1">
+        <span aria-hidden="true">💻</span> Примеры кода (${codeBlocks.length})
+      </button>
+      <button class="tab-btn" data-tab="2"
+              role="tab" id="tab-2" aria-selected="false" aria-controls="panel-2" tabindex="-1">
+        <span aria-hidden="true">💬</span> На собесе (${allCards.length})
+      </button>
     </div>
     <div class="tab-panels">
-      <div class="tab-panel active" data-panel="0">
+      <div class="tab-panel active" data-panel="0"
+           role="tabpanel" id="panel-0" aria-labelledby="tab-0">
         <div class="markdown-body">${articleHtml || "<p>Статья пока не добавлена.</p>"}</div>
       </div>
-      <div class="tab-panel" data-panel="1">
+      <div class="tab-panel" data-panel="1" hidden
+           role="tabpanel" id="panel-1" aria-labelledby="tab-1">
         <div class="code-examples-grid">${codeTabHtml}</div>
       </div>
-      <div class="tab-panel" data-panel="2">
+      <div class="tab-panel" data-panel="2" hidden
+           role="tabpanel" id="panel-2" aria-labelledby="tab-2">
         <div class="qa-list">${qaHtml}</div>
       </div>
     </div>
@@ -450,15 +553,18 @@ async function renderTask(lesson, payload) {
       <p class="task-description">${task.description}</p>
       ${hintsHtml}
       <div class="editor-label-row">
-        <label class="editor-label">Твоё решение:</label>
+        <label class="editor-label" id="editor-label">Твоё решение:</label>
         <span class="editor-loading-hint" id="editor-loading-hint">⏳ Загрузка редактора...</span>
       </div>
-      <div id="monaco-container" class="monaco-container"></div>
+      <div id="monaco-container" class="monaco-container"
+           aria-label="Редактор кода Python — твоё решение"
+           aria-labelledby="editor-label"></div>
       <div class="task-actions">
         <button id="emulate-check" class="check-btn">▶ Быстрая проверка</button>
-        <button id="pytest-check" class="run-btn">🧪 Запустить pytest</button>
+        <button id="pytest-check" class="run-btn"><span aria-hidden="true">🧪</span> Запустить pytest</button>
       </div>
-      <div id="task-result" class="result-box">Жду запуска проверки.</div>
+      <div id="task-result" class="result-box"
+           aria-live="polite" aria-atomic="true">Жду запуска проверки.</div>
     </div>
   `;
 
@@ -502,6 +608,8 @@ async function renderTask(lesson, payload) {
     fallback.className = "code-editor";
     fallback.value = task.starter_code;
     fallback.spellcheck = false;
+    fallback.setAttribute("aria-label", "Редактор кода Python — твоё решение"); /* O3 */
+    fallback.setAttribute("aria-required", "true");
     const container = document.querySelector("#monaco-container");
     if (container) container.replaceWith(fallback);
     editorValue = () => fallback.value;
@@ -544,9 +652,20 @@ async function renderTask(lesson, payload) {
         updateProgress();
         renderSidebar();
         renderTopbar();
+        const nextBtn = document.createElement("button");
+        nextBtn.className = "primary-btn";
+        nextBtn.style.cssText = "margin-top:12px;display:block;width:100%;";
+        nextBtn.textContent = "К проверке знаний →";
+        nextBtn.onclick = async () => {
+          disposeMonaco();
+          state.currentStepIndex = 2;
+          saveState();
+          await renderCurrentStep();
+        };
+        result.insertAdjacentElement("afterend", nextBtn);
       } else {
         result.className = "result-box error";
-        result.textContent = `❌ Тест не прошёл:\n${response.message}`;
+        result.innerHTML = `<strong>❌ Тест не прошёл:</strong><br>${formatPytestError(response.message)}`;
       }
     } catch (err) {
       result.className = "result-box error";
@@ -560,9 +679,10 @@ async function renderTask(lesson, payload) {
 // ─── Quiz step ────────────────────────────────────────────────────────────────
 function renderQuiz(lesson, payload) {
   const quizList = payload.quiz || [];
-  const quiz = quizList.length
-    ? quizList[Math.floor(Math.random() * quizList.length)]
-    : null;
+  if (!state.currentQuizByLesson[lesson.id] && quizList.length) {
+    state.currentQuizByLesson[lesson.id] = quizList[Math.floor(Math.random() * quizList.length)];
+  }
+  const quiz = state.currentQuizByLesson[lesson.id] || null;
 
   setText("#step-title", `${lesson.title}: проверка знаний`);
   setText("#step-subtitle", "Выбери правильный ответ и нажми «Проверить».");
@@ -589,7 +709,8 @@ function renderQuiz(lesson, payload) {
       <h3 class="quiz-question">${quiz.question}</h3>
       <div class="quiz-options">${options}</div>
       <button id="quiz-submit" class="primary-btn">Проверить ответ</button>
-      <div id="quiz-result" class="result-box">Выбери один вариант ответа.</div>
+      <div id="quiz-result" class="result-box"
+           aria-live="polite" aria-atomic="true">Выбери один вариант ответа.</div>
     </div>
   `;
 
@@ -637,6 +758,22 @@ function renderQuiz(lesson, payload) {
       renderSidebar();
       renderTopbar();
       saveState();
+      const nextBtn = document.createElement("button");
+      nextBtn.className = "primary-btn";
+      nextBtn.style.cssText = "margin-top:12px;display:block;width:100%;";
+      if (state.currentLessonIndex < state.lessons.length - 1) {
+        nextBtn.textContent = "К следующей теме →";
+        nextBtn.onclick = async () => {
+          state.currentLessonIndex += 1;
+          state.currentStepIndex = 0;
+          saveState();
+          await renderCurrentStep();
+        };
+      } else {
+        nextBtn.textContent = "🏆 Курс завершён!";
+        nextBtn.disabled = true;
+      }
+      result.insertAdjacentElement("afterend", nextBtn);
     } else {
       state.streak = 0;
       result.className = "result-box error";
@@ -662,7 +799,26 @@ function setupBottomButtons() {
     await renderCurrentStep();
   };
 
-  document.querySelector("#action-next-topic").onclick = async () => {
+  const nextTopicBtn = document.querySelector("#action-next-topic");
+  let confirmPending = false;
+  nextTopicBtn.onclick = async () => {
+    if (!isLessonDone(getLesson().id) && !confirmPending) {
+      confirmPending = true;
+      const done = getCompletion(getLesson().id);
+      const incomplete = stepTypes.filter((t) => !done[t]).map((t) => stepTitles[t]).join(", ");
+      nextTopicBtn.textContent = `⚠ Не завершено (${incomplete}). Нажми ещё раз →`;
+      nextTopicBtn.style.background = "var(--warn)";
+      nextTopicBtn.style.borderColor = "var(--warn)";
+      setTimeout(() => {
+        if (confirmPending) {
+          confirmPending = false;
+          nextTopicBtn.textContent = "К следующей теме →";
+          nextTopicBtn.style.background = "";
+          nextTopicBtn.style.borderColor = "";
+        }
+      }, 3500);
+      return;
+    }
     if (state.currentLessonIndex < state.lessons.length - 1) {
       disposeMonaco();
       state.currentLessonIndex += 1;

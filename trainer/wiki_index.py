@@ -12,6 +12,7 @@ WIKI_STRUCTURE: list[tuple[str, str, str, list[tuple[str, str, str, str]]]] = [
         "🐍",
         [
             ("python_syntax", "01_basics/python_syntax_guide.md", "Python с нуля: синтаксис и символы", "strings"),
+            ("builtins", "01_basics/builtins.md", "Встроенные функции (Built-ins)", "strings"),
             ("functions", "01_basics/functions.md", "Функции", "functions"),
             ("strings", "01_basics/strings.md", "Строки", "strings"),
             ("control_flow", "01_basics/control_flow.md", "Управление потоком", "errors"),

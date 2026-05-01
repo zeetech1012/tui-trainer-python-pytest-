@@ -214,6 +214,44 @@ def test_error_message_contains_field_name(api_client):
 
 ---
 
+## Решение типичной задачи: строка с числами → список int
+
+Часто на собесе или в тесте нужно разобрать строку вида `'10,20,abc,30'` в список чисел, пропустив нечисловые значения.
+
+```python
+raw = '10,20,abc,30'
+
+# Шаг 1: разбиваем строку по запятой
+parts = raw.split(',')           # ['10', '20', 'abc', '30']
+
+# Шаг 2: пробуем преобразовать каждый кусок в int, ошибки пропускаем
+result = []
+for part in parts:
+    try:
+        result.append(int(part.strip()))
+    except ValueError:
+        pass                     # 'abc' → ValueError → пропускаем
+
+print(result)  # [10, 20, 30]
+```
+
+Или в одну строку через list comprehension + вспомогательную функцию:
+
+```python
+def try_int(s: str) -> int | None:
+    try:
+        return int(s.strip())
+    except ValueError:
+        return None
+
+result = [x for x in map(try_int, raw.split(',')) if x is not None]
+# [10, 20, 30]
+```
+
+> 📖 Подробнее о `int()`, `map()`, `filter()`, `any()`, `all()`, `sorted()`, `enumerate()`, `zip()` — в статье **«Встроенные функции (Built-ins)»** в этом же разделе.
+
+---
+
 ## Вопрос на собесе
 
 **Q: В чём разница между `split()` и `split(",")`?**
